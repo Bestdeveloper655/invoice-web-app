@@ -1,0 +1,104 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<style>
+  @page { margin: 18mm 16mm; }
+  * { box-sizing: border-box; }
+  body { font-family: -apple-system, "Segoe UI", Helvetica, Arial, sans-serif;
+         font-size: 11pt; color: #1a1a1a; margin: 0; }
+  .head { display: flex; justify-content: space-between; align-items: flex-start;
+          margin-bottom: 28px; }
+  .logo { max-height: 64px; max-width: 200px; margin-bottom: 10px; }
+  h1 { font-size: 24pt; margin: 0; letter-spacing: -0.5px; }
+  .meta { text-align: right; font-size: 10pt; color: #555; }
+  .meta div { margin-bottom: 2px; }
+  .meta strong { color: #1a1a1a; font-size: 11pt; }
+  .parties { display: flex; gap: 40px; margin-bottom: 28px; }
+  .party { flex: 1; }
+  .label { font-size: 8.5pt; text-transform: uppercase; letter-spacing: 0.6px;
+           color: #888; margin-bottom: 5px; }
+  .party strong { display: block; margin-bottom: 3px; }
+  .party p { margin: 0; white-space: pre-line; color: #444; font-size: 10pt;
+             line-height: 1.45; }
+  table { width: 100%; border-collapse: collapse; margin-bottom: 20px; }
+  th { text-align: left; font-size: 8.5pt; text-transform: uppercase;
+       letter-spacing: 0.6px; color: #888; border-bottom: 1.5px solid #333;
+       padding: 0 0 7px; }
+  td { padding: 9px 0; border-bottom: 1px solid #eee; vertical-align: top; }
+  .num { text-align: right; white-space: nowrap; padding-left: 16px; }
+  .totals { margin-left: auto; width: 270px; }
+  .totals td { border: none; padding: 4px 0; }
+  .totals .grand td { border-top: 1px solid #ddd; padding-top: 8px; }
+  .totals .due td { border-top: 1.5px solid #333; padding-top: 9px;
+                    font-weight: 700; font-size: 12pt; }
+  .foot { margin-top: 32px; display: flex; gap: 40px; }
+  .foot section { flex: 1; }
+  .foot p { margin: 0; white-space: pre-line; font-size: 9.5pt; color: #444;
+            line-height: 1.5; }
+</style>
+</head>
+<body>
+  <div class="head">
+    <div>
+      {% if inv.logo_data_uri %}<img class="logo" src="{{ inv.logo_data_uri }}">{% endif %}
+      <h1>Invoice</h1>
+    </div>
+    <div class="meta">
+      <div><strong>{{ inv.number }}</strong></div>
+      {% if inv.issue_date %}<div>Issued {{ inv.issue_date }}</div>{% endif %}
+      {% if inv.due_date %}<div>Due {{ inv.due_date }}</div>{% endif %}
+      {% if inv.payment_terms %}<div>{{ inv.payment_terms }}</div>{% endif %}
+    </div>
+  </div>
+
+  <div class="parties">
+    <div class="party">
+      <div class="label">From</div>
+      <strong>{{ inv.sender.name }}</strong>
+      <p>{{ lines(inv.sender) }}</p>
+    </div>
+    <div class="party">
+      <div class="label">Bill to</div>
+      <strong>{{ inv.client.name }}</strong>
+      <p>{{ lines(inv.client) }}</p>
+    </div>
+  </div>
+
+  <table>
+    <thead><tr>
+      <th style="width:52%">Description</th>
+      <th class="num">Qty</th>
+      <th class="num">Rate</th>
+      <th class="num">Amount</th>
+    </tr></thead>
+    <tbody>
+    {% for item in inv.items %}
+      <tr>
+        <td>{{ item.description }}</td>
+        <td class="num">{{ qty(item.quantity) }}</td>
+        <td class="num">{{ fmt(item.rate_minor) }}</td>
+        <td class="num">{{ fmt(item.amount_minor) }}</td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+
+  <table class="totals">
+    <tr><td>Subtotal</td><td class="num">{{ fmt(t.subtotal_minor) }}</td></tr>
+    {% if t.discount_minor %}<tr><td>Discount</td><td class="num">-{{ fmt(t.discount_minor) }}</td></tr>{% endif %}
+    {% if t.tax_minor %}<tr><td>Tax</td><td class="num">{{ fmt(t.tax_minor) }}</td></tr>{% endif %}
+    {% if t.shipping_minor %}<tr><td>Shipping</td><td class="num">{{ fmt(t.shipping_minor) }}</td></tr>{% endif %}
+    <tr class="grand"><td>Total</td><td class="num">{{ inv.currency }} {{ fmt(t.total_minor) }}</td></tr>
+    {% if t.amount_paid_minor %}<tr><td>Amount paid</td><td class="num">-{{ fmt(t.amount_paid_minor) }}</td></tr>{% endif %}
+    <tr class="due"><td>Balance due</td><td class="num">{{ inv.currency }} {{ fmt(t.balance_due_minor) }}</td></tr>
+  </table>
+
+  {% if inv.notes or inv.terms %}
+  <div class="foot">
+    {% if inv.notes %}<section><div class="label">Notes</div><p>{{ inv.notes }}</p></section>{% endif %}
+    {% if inv.terms %}<section><div class="label">Terms</div><p>{{ inv.terms }}</p></section>{% endif %}
+  </div>
+  {% endif %}
+</body>
+</html>

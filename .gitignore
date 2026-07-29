@@ -1,0 +1,22 @@
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+.venv/
+venv/
+
+.env
+*.pdf
+
+node_modules/
+.next/
+out/
+
+.DS_Store
+*.log
+
+# Next.js
+/web/.next/
+/web/out/
+/web/node_modules/
+.env.local
