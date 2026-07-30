@@ -9,7 +9,9 @@ schema and totals engine here are what they attach to.
 
 ## Run it
 
-Two services. Both need to be running.
+Two services. Both need to be running, and both live in the `invoice` conda env
+— Node 22 is installed there alongside Python, so a single `conda activate`
+covers each terminal.
 
 ```bash
 # Terminal 1 — API (PDF rendering + authoritative totals)
@@ -17,6 +19,7 @@ conda activate invoice
 cd api && uvicorn app.main:app --reload --port 8000
 
 # Terminal 2 — web app
+conda activate invoice
 cd web && npm run dev
 ```
 
@@ -47,9 +50,9 @@ component drives both. Until then, treat any visual divergence as a bug.
 
 ## Known follow-ups
 
-- **Node 18 is end-of-life.** Next.js is pinned to 15.5.x for that reason.
-  Upgrade to Node 22 LTS before deploying, then Next 16 becomes available.
 - **Playwright needs a real container** — the API cannot run on serverless.
   `api/Dockerfile` targets Railway / Fly / Render.
+- Next.js is on 15.5.x. Node 22 also satisfies Next 16, so that upgrade is
+  available whenever it's worth the churn — there's no pressure to take it.
 - Rounding convention: discount applies to the subtotal, then tax is charged on
   the discounted amount. Confirm this matches your market before launch.
