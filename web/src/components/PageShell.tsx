@@ -20,7 +20,7 @@ export function PageShell({
       <div className="page min-h-screen">
         <SiteHeader />
         <div className="mx-auto max-w-[1500px] px-6 pb-12 pt-16 text-center sm:px-8">
-          <h1 className="display display-gradient text-[clamp(30px,5vw,52px)]">
+          <h1 className="hero-title text-[clamp(32px,5vw,54px)]">
             {title}
           </h1>
           {lead && (

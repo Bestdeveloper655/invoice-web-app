@@ -21,7 +21,7 @@ export function Hero({
     <section className="mx-auto max-w-[840px] px-6 pb-14 pt-20 text-center sm:pt-24">
       <p className="eyebrow">Free · No signup required</p>
 
-      <h1 className="display display-gradient my-7 text-[clamp(40px,7.2vw,80px)]">
+      <h1 className="hero-title my-7 text-[clamp(42px,7.2vw,84px)]">
         AI Invoice
         <br />
         Generator

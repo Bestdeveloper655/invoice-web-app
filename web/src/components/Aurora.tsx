@@ -1,40 +1,33 @@
 /**
- * The page backdrop: five blurred colour fields plus a masked grid.
+ * The page backdrop: five drifting forms plus a masked grid, fixed behind
+ * everything so the whole page shares one continuous background.
  *
- * Fixed rather than scrolling, and behind everything, so the whole page shares
- * one continuous background. That is what removes the seams the earlier
- * band-based design had to blend away.
+ * Sizing, placement and appearance all live in CSS (`.b1`–`.b5`) rather than
+ * inline styles, because the two themes want genuinely different compositions —
+ * large sculptural chrome forms in light, broad neon washes in dark — and an
+ * inline style cannot be overridden by a theme rule.
  *
- * Sizes are in `vw` so the composition holds its proportions across viewports
- * instead of the blobs bunching up on a phone.
+ * `--blob-tone` is the one per-blob value the CSS needs from here; the dark
+ * theme reads it for each blob's colour, and the light theme ignores it in
+ * favour of its shared conic-gradient metal.
  */
-const BLOBS = [
-  { color: "var(--neon-pink)", size: 60, top: -20, right: -15, delay: 0 },
-  { color: "var(--neon-violet)", size: 50, top: -5, right: 2, delay: -6 },
-  { color: "var(--neon-cyan)", size: 48, bottom: -12, left: -14, delay: -12 },
-  { color: "var(--neon-mint)", size: 34, bottom: 6, left: 16, delay: -3, opacity: 0.85 },
-  { color: "var(--neon-violet)", size: 36, top: 30, left: 35, delay: -9, opacity: 0.6 },
+const TONES = [
+  "var(--tone-1)",
+  "var(--tone-2)",
+  "var(--tone-3)",
+  "var(--tone-4)",
+  "var(--tone-2)",
 ] as const;
 
 export function Aurora() {
   return (
     <>
       <div className="aurora" aria-hidden>
-        {BLOBS.map((blob, i) => (
+        {TONES.map((tone, i) => (
           <div
             key={i}
-            className="aurora-blob"
-            style={{
-              width: `${blob.size}vw`,
-              height: `${blob.size}vw`,
-              top: "top" in blob ? `${blob.top}vw` : undefined,
-              bottom: "bottom" in blob ? `${blob.bottom}vw` : undefined,
-              left: "left" in blob ? `${blob.left}vw` : undefined,
-              right: "right" in blob ? `${blob.right}vw` : undefined,
-              opacity: "opacity" in blob ? blob.opacity : undefined,
-              animationDelay: `${blob.delay}s`,
-              background: `radial-gradient(circle at 50% 50%, ${blob.color}, transparent 70%)`,
-            }}
+            className={`aurora-blob b${i + 1}`}
+            style={{ ["--blob-tone" as string]: tone }}
           />
         ))}
       </div>

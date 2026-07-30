@@ -5,54 +5,54 @@
 @custom-variant dark (&:where(.dark, .dark *));
 
 /*
- * Palette.
+ * Two distinct identities rather than one palette lightened and darkened.
  *
- * Light is the headline theme: a pastel aurora across the whole page with
- * glass panels floating on it. Dark keeps the same aurora hues on a near-black
- * base. Because the backdrop is one fixed layer behind everything, there are no
- * band edges to blend — the seam problem the previous design fought is gone by
- * construction.
+ * Light is liquid-chrome editorial: greyscale metal forms, ink-black type set
+ * tight and lowercase, black gradient buttons.
+ * Dark is neon: magenta/violet/cyan aurora, wide-tracked gradient display type.
+ *
+ * Almost every visual token differs between them, including type treatment —
+ * which is why the theme rules below override more than colour.
  */
 :root {
-  --bg: linear-gradient(160deg, #fdf3ff 0%, #f3ecff 35%, #eafaff 70%, #f0fff9 100%);
-  --text: #0d0d1a;
-  --text-muted: #4b4b63;
-  --text-faint: #8a8aa3;
+  --bg: linear-gradient(165deg, #efefef 0%, #e9e9eb 45%, #e4e4e7 100%);
+  --text: #111113;
+  --text-muted: #4a4a4f;
+  --text-faint: #8e8e94;
 
-  /* Glass panels. Semi-transparent so the aurora shows through. */
-  --surface: rgba(255, 255, 255, 0.72);
-  --surface-solid: #ffffff;
-  --surface-2: rgba(255, 255, 255, 0.5);
-  --border: rgba(124, 58, 237, 0.18);
-  --border-strong: rgba(124, 58, 237, 0.3);
-  --input-bg: rgba(255, 255, 255, 0.72);
+  --surface: rgba(250, 250, 250, 0.82);
+  --surface-solid: #fafafa;
+  --surface-2: rgba(250, 250, 250, 0.6);
+  --border: rgba(17, 17, 19, 0.12);
+  --border-strong: rgba(17, 17, 19, 0.28);
+  --input-bg: #ececee;
 
-  --neon-pink: #ff1fae;
-  --neon-violet: #7c3aed;
-  --neon-cyan: #00d9ff;
-  --neon-mint: #14f1b2;
+  /* Chrome tones, kept under the same names the dark theme uses for its neons
+     so shared rules do not need to know which theme is active. */
+  --tone-1: #c7c9ce;
+  --tone-2: #111113;
+  --tone-3: #9a9da6;
+  --tone-4: #6f7178;
 
-  --accent: #7c3aed;
-  --accent-hover: #6b2fd6;
-  --accent-soft: rgba(124, 58, 237, 0.1);
+  --accent: #111113;
+  --accent-hover: #2a2a2e;
+  --accent-soft: rgba(17, 17, 19, 0.07);
   --accent-text: #ffffff;
 
-  --btn-grad: linear-gradient(90deg, #ff1fae, #7c3aed);
-  --btn-shadow: 0 8px 30px rgba(255, 31, 174, 0.4),
-    0 2px 12px rgba(124, 58, 237, 0.3);
+  --btn-grad: linear-gradient(120deg, #2a2a2e 0%, #111113 55%, #3c3d43 100%);
+  --btn-shadow: 0 10px 30px rgba(17, 17, 19, 0.28),
+    0 2px 8px rgba(17, 17, 19, 0.18);
 
-  --danger: #c01c4e;
-  --danger-soft: rgba(255, 31, 174, 0.1);
+  --danger: #a8202b;
+  --danger-soft: rgba(168, 32, 43, 0.08);
 
-  --ring: rgba(124, 58, 237, 0.28);
-  --shadow-card: 0 20px 60px rgba(124, 58, 237, 0.16);
+  --ring: rgba(17, 17, 19, 0.22);
+  --shadow-card: 0 20px 60px rgba(17, 17, 19, 0.12);
 
-  --aurora-opacity: 0.9;
-  --aurora-blur: 70px;
-  --aurora-blend: multiply;
-  --grid-line: rgba(124, 58, 237, 0.1);
+  --aurora-opacity: 0.95;
+  --grid-line: rgba(17, 17, 19, 0.05);
 
-  --table-head-bg: #16121f;
+  --table-head-bg: #111113;
   --table-head-text: #ffffff;
 }
 
@@ -62,30 +62,34 @@
   --text-muted: #c9c4dd;
   --text-faint: #8a84a8;
 
-  --surface: rgba(23, 16, 36, 0.72);
+  --surface: rgba(23, 16, 36, 0.78);
   --surface-solid: #171024;
   --surface-2: rgba(34, 26, 53, 0.6);
   --border: rgba(255, 255, 255, 0.09);
-  --border-strong: rgba(255, 255, 255, 0.18);
-  --input-bg: rgba(34, 26, 53, 0.75);
+  --border-strong: rgba(255, 255, 255, 0.22);
+  --input-bg: rgba(34, 26, 53, 0.8);
+
+  --tone-1: #ff2fb3;
+  --tone-2: #8b5cf6;
+  --tone-3: #00e5ff;
+  --tone-4: #3dffc8;
 
   --accent: #a78bfa;
   --accent-hover: #b9a3fc;
   --accent-soft: rgba(167, 139, 250, 0.14);
   --accent-text: #0b0714;
 
-  --btn-shadow: 0 8px 30px rgba(255, 47, 179, 0.4),
-    0 2px 10px rgba(139, 92, 246, 0.3);
+  --btn-grad: linear-gradient(90deg, #ff2fb3, #8b5cf6);
+  --btn-shadow: 0 8px 30px rgba(255, 47, 179, 0.42),
+    0 2px 10px rgba(139, 92, 246, 0.32);
 
   --danger: #ff8ad4;
   --danger-soft: rgba(255, 47, 179, 0.12);
 
   --ring: rgba(167, 139, 250, 0.3);
-  --shadow-card: 0 30px 80px rgba(0, 0, 0, 0.5);
+  --shadow-card: 0 30px 80px rgba(0, 0, 0, 0.55);
 
   --aurora-opacity: 0.8;
-  --aurora-blur: 80px;
-  --aurora-blend: normal;
   --grid-line: rgba(139, 92, 246, 0.08);
 
   --table-head-bg: #241d38;
@@ -121,12 +125,6 @@ body {
 
 /* ---------- Aurora backdrop ---------- */
 
-/*
- * One fixed layer behind the whole page.
- *
- * `multiply` in the light theme is what keeps the blobs pastel instead of
- * washing to white; in dark they blend normally so they read as light sources.
- */
 .aurora {
   position: fixed;
   inset: 0;
@@ -138,18 +136,53 @@ body {
 .aurora-blob {
   position: absolute;
   border-radius: 50%;
-  filter: blur(var(--aurora-blur));
-  mix-blend-mode: var(--aurora-blend);
-  animation: aurora-drift 18s ease-in-out infinite alternate;
+  filter: blur(80px);
+  animation: drift 18s ease-in-out infinite alternate;
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .aurora-blob {
-    animation: none;
-  }
+/*
+ * Light: liquid chrome.
+ *
+ * A conic gradient is what produces the metal — the sharp light-to-dark bands
+ * around the circle read as a reflective surface, where a radial gradient would
+ * only ever look like a coloured glow. Blur stays low (20px) so those bands
+ * survive; blurring as hard as the dark theme does would turn it back into fog.
+ */
+.aurora-blob {
+  filter: blur(20px) contrast(1.15);
+  border-radius: 58% 42% 55% 45% / 48% 60% 40% 52%;
+  animation:
+    drift 22s ease-in-out infinite alternate,
+    morph 16s ease-in-out infinite alternate;
+  background:
+    radial-gradient(circle at 26% 26%, rgba(255, 255, 255, 0.95) 0%, transparent 20%),
+    radial-gradient(circle at 70% 74%, rgba(255, 255, 255, 0.6) 0%, transparent 16%),
+    conic-gradient(
+      from 200deg at 50% 50%,
+      #f4f5f7 0deg,
+      #b9bcc4 40deg,
+      #55575e 85deg,
+      #1c1d21 125deg,
+      #7e828c 165deg,
+      #e8eaee 205deg,
+      #a2a5ad 245deg,
+      #35363c 290deg,
+      #cfd2d8 330deg,
+      #f4f5f7 360deg
+    );
+  box-shadow: inset 0 0 60px rgba(255, 255, 255, 0.35);
 }
 
-@keyframes aurora-drift {
+/* Dark: soft neon fields. Each blob's own colour comes from --blob-tone. */
+.dark .aurora-blob {
+  filter: blur(80px);
+  border-radius: 50%;
+  animation: drift 18s ease-in-out infinite alternate;
+  background: radial-gradient(circle at 50% 50%, var(--blob-tone), transparent 70%);
+  box-shadow: none;
+}
+
+@keyframes drift {
   from {
     transform: translate(0, 0) scale(1);
   }
@@ -157,6 +190,52 @@ body {
     transform: translate(-6vw, 4vw) scale(1.15);
   }
 }
+
+/* The shifting outline is most of what makes the chrome read as liquid. */
+@keyframes morph {
+  0% {
+    border-radius: 58% 42% 55% 45% / 48% 60% 40% 52%;
+  }
+  50% {
+    border-radius: 44% 56% 38% 62% / 60% 42% 58% 40%;
+  }
+  100% {
+    border-radius: 52% 48% 60% 40% / 42% 56% 44% 58%;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .aurora-blob,
+  .dark .aurora-blob {
+    animation: none;
+  }
+}
+
+/*
+ * Blob placement.
+ *
+ * The two themes want different compositions, not the same one recoloured:
+ * light is a few large sculptural forms, dark is broad overlapping washes. Kept
+ * in CSS rather than inline styles so the theme can override it at all.
+ */
+.b1 { width: 44vw; height: 44vw; top: -10vw; right: -8vw; opacity: 0.9; }
+.b2 { width: 26vw; height: 26vw; top: 16vw; right: 16vw; opacity: 0.75;
+      transform: rotate(35deg); animation-delay: -6s; }
+.b3 { width: 38vw; height: 38vw; bottom: -8vw; left: -10vw; opacity: 0.85;
+      transform: rotate(-20deg); animation-delay: -12s; }
+.b4 { width: 18vw; height: 18vw; bottom: 18vw; left: 20vw; opacity: 0.65;
+      animation-delay: -3s; }
+.b5 { width: 22vw; height: 22vw; top: 38vh; left: 40vw; opacity: 0.35;
+      animation-delay: -9s; filter: blur(48px) saturate(1.2); }
+
+.dark .b1 { width: 60vw; height: 60vw; top: -20vw; right: -15vw; opacity: 1; }
+.dark .b2 { width: 50vw; height: 50vw; top: -5vw; right: 2vw; opacity: 1;
+            transform: none; }
+.dark .b3 { width: 48vw; height: 48vw; bottom: -12vw; left: -14vw; opacity: 1;
+            transform: none; }
+.dark .b4 { width: 34vw; height: 34vw; bottom: 6vw; left: 16vw; opacity: 0.85; }
+.dark .b5 { width: 36vw; height: 36vw; top: 30vh; left: 35vw; opacity: 0.6;
+            filter: blur(80px); }
 
 /* Faint grid, masked so it fades out rather than tiling the whole viewport. */
 .grid-overlay {
@@ -168,15 +247,10 @@ body {
     linear-gradient(var(--grid-line) 1px, transparent 1px),
     linear-gradient(90deg, var(--grid-line) 1px, transparent 1px);
   background-size: 56px 56px;
-  -webkit-mask-image: radial-gradient(
-    ellipse at 70% 20%,
-    black 0%,
-    transparent 70%
-  );
+  -webkit-mask-image: radial-gradient(ellipse at 70% 20%, black 0%, transparent 70%);
   mask-image: radial-gradient(ellipse at 70% 20%, black 0%, transparent 70%);
 }
 
-/* Everything real sits above the two fixed backdrop layers. */
 .page {
   position: relative;
   z-index: 1;
@@ -184,7 +258,6 @@ body {
 
 /* ---------- Surfaces ---------- */
 
-/* Glass card. Needs the blur to read as glass rather than just translucent. */
 .panel {
   background: var(--surface);
   border: 1px solid var(--border);
@@ -195,17 +268,18 @@ body {
 }
 
 /*
- * The invoice sheet never themes. It stands in for paper, and the PDF is always
- * white — a translucent or dark sheet would stop matching the downloaded file.
- * Solid, not glass, for the same reason.
+ * The invoice sheet never themes, and is solid rather than glass. It stands in
+ * for paper and the PDF is always pure white — even the #fafafa the rest of the
+ * light theme uses would make the preview a slightly different colour from the
+ * downloaded file.
  */
 .sheet {
   color-scheme: light;
-  --ink: #0d0d1a;
-  --ink-soft: #55556e;
-  --ink-faint: #9a9ab0;
-  --rule: #e7e3f0;
-  --rule-strong: #0d0d1a;
+  --ink: #111113;
+  --ink-soft: #55575e;
+  --ink-faint: #9a9da6;
+  --rule: #e6e6e9;
+  --rule-strong: #111113;
   background: #ffffff;
   color: var(--ink);
 }
@@ -217,7 +291,7 @@ body {
   height: 2.375rem;
   padding: 0 0.7rem;
   border-radius: 9px;
-  border: 1px solid var(--border-strong);
+  border: 1px solid var(--border);
   background: var(--input-bg);
   color: var(--text);
   font-size: 0.875rem;
@@ -230,7 +304,7 @@ body {
   color: var(--text-faint);
 }
 .input:hover:not(:focus):not(:disabled) {
-  border-color: var(--accent);
+  border-color: var(--border-strong);
 }
 .input:focus {
   outline: none;
@@ -279,7 +353,6 @@ textarea.input {
     color 180ms ease;
 }
 
-/* The primary action, in the brand gradient. */
 .btn-neon {
   background: var(--btn-grad);
   color: #ffffff;
@@ -287,6 +360,9 @@ textarea.input {
 }
 .btn-neon:hover:not(:disabled) {
   transform: translateY(-2px);
+  box-shadow: 0 12px 40px rgba(17, 17, 19, 0.32);
+}
+.dark .btn-neon:hover:not(:disabled) {
   box-shadow: 0 12px 40px rgba(255, 47, 179, 0.45);
 }
 .btn-neon:disabled {
@@ -303,8 +379,11 @@ textarea.input {
   -webkit-backdrop-filter: blur(8px);
 }
 .btn-ghost:hover:not(:disabled) {
-  border-color: var(--neon-cyan);
-  box-shadow: 0 0 18px rgba(0, 217, 255, 0.28);
+  border-color: var(--text);
+}
+.dark .btn-ghost:hover:not(:disabled) {
+  border-color: var(--tone-3);
+  box-shadow: 0 0 18px rgba(0, 229, 255, 0.28);
 }
 
 .btn-quiet {
@@ -319,55 +398,57 @@ textarea.input {
   box-shadow: 0 0 0 3px var(--ring);
 }
 
-/* ---------- Type ---------- */
+/* ---------- Display type ---------- */
 
 .display {
   font-family: var(--font-archivo), var(--font-inter), sans-serif;
-  font-weight: 600;
-  letter-spacing: 0.16em;
-  line-height: 1.08;
 }
 
-/* Gradient wordmark. Falls back to solid text where background-clip is
-   unsupported, which is why the colour is set before it is cleared. */
-.display-gradient {
+/*
+ * The headline is where the two identities diverge most.
+ *
+ * Light sets it as editorial ink: heavy, tight, lowercase, solid colour.
+ * Dark sets it as neon: lighter weight, wide tracking, gradient fill.
+ */
+.hero-title {
+  font-family: var(--font-archivo), var(--font-inter), sans-serif;
   color: var(--text);
-  background: linear-gradient(
-    100deg,
-    #0d0d1a 12%,
-    var(--neon-violet) 45%,
-    var(--neon-pink) 72%,
-    var(--neon-cyan) 98%
-  );
+  text-transform: lowercase;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  line-height: 0.98;
+}
+
+.dark .hero-title {
+  text-transform: none;
+  font-weight: 600;
+  letter-spacing: 0.18em;
+  line-height: 1.08;
+  background: linear-gradient(100deg, #ffffff 35%, #d8b4fe 60%, #ff8ad4 85%);
   -webkit-background-clip: text;
   background-clip: text;
   -webkit-text-fill-color: transparent;
 }
-.dark .display-gradient {
-  background: linear-gradient(100deg, #ffffff 35%, #d8b4fe 60%, #ff8ad4 85%);
-  -webkit-background-clip: text;
-  background-clip: text;
-}
 
 .eyebrow {
-  letter-spacing: 0.35em;
   font-size: 11.5px;
   font-weight: 600;
   text-transform: uppercase;
-  color: var(--neon-violet);
+  color: var(--text);
+  letter-spacing: 0.22em;
 }
 .dark .eyebrow {
   color: var(--text-faint);
+  letter-spacing: 0.35em;
 }
 
-/* "Saved" indicator — mint, with a faint glow in dark. */
+/* "Saved" — gunmetal in light, glowing mint in dark. */
 .saved-tick {
-  color: #0f9e7a;
+  color: var(--tone-4);
   font-size: 11.5px;
 }
 .dark .saved-tick {
-  color: var(--neon-mint);
-  text-shadow: 0 0 8px rgba(20, 241, 178, 0.55);
+  text-shadow: 0 0 8px rgba(61, 255, 200, 0.55);
 }
 
 @media print {

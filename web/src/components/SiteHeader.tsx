@@ -57,13 +57,12 @@ export function SiteHeader() {
 export function Logo({ compact = false }: { compact?: boolean }) {
   return (
     <Link href="/" className="flex shrink-0 items-center gap-3">
+      {/* Shadow comes from the theme's own button shadow rather than a fixed
+          colour — a pink glow belongs to the neon theme, not the chrome one. */}
       <span
         aria-hidden
         className="grid h-[34px] w-[34px] place-items-center rounded-[9px] text-[12px] font-extrabold text-white"
-        style={{
-          background: "var(--btn-grad)",
-          boxShadow: "0 0 18px rgba(255,47,179,.45)",
-        }}
+        style={{ background: "var(--btn-grad)", boxShadow: "var(--btn-shadow)" }}
       >
         AI
       </span>
