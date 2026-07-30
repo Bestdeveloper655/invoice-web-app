@@ -1,8 +1,10 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 
+import { Hero } from "@/components/Hero";
 import { InvoiceDocument } from "@/components/InvoiceDocument";
+import { Logo, SiteHeader } from "@/components/SiteHeader";
 import { ApiError, downloadPdf } from "@/lib/api";
 import { computeTotals } from "@/lib/invoice/totals";
 import type { PageSize } from "@/lib/invoice/types";
@@ -26,11 +28,16 @@ export default function Home() {
   const [pageSize, setPageSize] = useState<PageSize>("A4");
   const [downloading, setDownloading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const sheetRef = useRef<HTMLDivElement>(null);
 
   const totals = useMemo(
     () => (invoice ? computeTotals(invoice) : null),
     [invoice],
   );
+
+  function scrollToSheet() {
+    sheetRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+  }
 
   async function handleDownload() {
     if (!invoice) return;
@@ -49,125 +56,140 @@ export default function Home() {
     }
   }
 
-  // The draft is restored in an effect, so the first paint has nothing yet.
-  if (!invoice || !totals) {
-    return (
-      <main className="flex min-h-screen items-center justify-center text-sm text-text-muted">
-        Loading…
-      </main>
-    );
-  }
-
   return (
     <div className="min-h-screen">
-      <header className="no-print sticky top-0 z-20 border-b border-border bg-surface/90 backdrop-blur-md">
-        <div className="mx-auto flex h-14 max-w-[1180px] items-center gap-4 px-5">
-          <Brand />
+      {/* The neon band is fixed dark in both themes — the aurora only reads on
+          a dark base. The page below follows the theme toggle. */}
+      <div className="neon neon-drift">
+        <SiteHeader />
+        <Hero onStart={scrollToSheet} />
+      </div>
 
-          <span
-            className="hidden text-xs text-text-faint transition-opacity sm:inline"
-            aria-live="polite"
-          >
-            {saveState === "saving" ? "Saving…" : saveState === "saved" ? "Saved" : ""}
+      <section id="invoice" ref={sheetRef} className="scroll-mt-4">
+        {/* Toolbar. Sticky so Download stays reachable however far you scroll. */}
+        <div className="no-print sticky top-0 z-20 border-b border-border bg-surface/92 backdrop-blur-md">
+          <div className="mx-auto flex h-14 max-w-[1180px] items-center gap-3 px-5">
+            <div className="flex items-center gap-3">
+              <span className="text-[13px] font-medium text-text">Your invoice</span>
+              <span className="text-xs text-text-faint" aria-live="polite">
+                {saveState === "saving"
+                  ? "Saving…"
+                  : saveState === "saved"
+                    ? "Saved"
+                    : ""}
+              </span>
+            </div>
+
+            <div className="ml-auto flex items-center gap-2">
+              <button
+                type="button"
+                onClick={toggle}
+                aria-label={
+                  theme === "dark" ? "Switch to light theme" : "Switch to dark theme"
+                }
+                className="btn btn-outline w-[2.125rem] px-0 text-sm"
+              >
+                {theme === "dark" ? "☀" : "☾"}
+              </button>
+
+              <select
+                value={pageSize}
+                onChange={(e) => setPageSize(e.target.value as PageSize)}
+                aria-label="Page size"
+                className="h-[2.125rem] rounded-[7px] border border-border-strong bg-surface px-2 text-[13px] text-text focus:border-accent focus:outline-none"
+              >
+                <option value="A4">A4</option>
+                <option value="Letter">Letter</option>
+              </select>
+
+              <button
+                type="button"
+                onClick={reset}
+                className="btn btn-ghost hidden sm:inline-flex"
+              >
+                Clear
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setPreview((v) => !v)}
+                aria-pressed={preview}
+                className="btn btn-outline"
+              >
+                {preview ? "Keep editing" : "Preview"}
+              </button>
+
+              <button
+                type="button"
+                onClick={handleDownload}
+                disabled={downloading || !invoice}
+                className="btn neon-cta rounded-full font-semibold"
+              >
+                {downloading ? "Generating…" : "Download PDF"}
+              </button>
+            </div>
+          </div>
+
+          {error && (
+            <div
+              role="alert"
+              className="border-t px-5 py-2 text-[13px]"
+              style={{
+                background: "var(--danger-soft)",
+                borderColor: "var(--danger)",
+                color: "var(--danger)",
+              }}
+            >
+              {error}
+            </div>
+          )}
+        </div>
+
+        <div className="px-4 pb-24 pt-8">
+          {!invoice || !totals ? (
+            <p className="py-20 text-center text-sm text-text-muted">Loading…</p>
+          ) : (
+            <>
+              <div
+                className="mx-auto w-full max-w-[860px] rounded-xl"
+                style={{ boxShadow: "var(--shadow-sheet)" }}
+              >
+                <InvoiceDocument
+                  invoice={invoice}
+                  totals={totals}
+                  editable={!preview}
+                  onUpdate={update}
+                  onUpdateItem={updateItem}
+                  onAddItem={addItem}
+                  onRemoveItem={removeItem}
+                  onMoveItem={moveItem}
+                />
+              </div>
+
+              <p className="no-print mx-auto mt-5 max-w-[860px] text-center text-xs text-text-faint">
+                {preview
+                  ? "This is exactly how your PDF will look."
+                  : "Click any field on the invoice to edit it."}
+              </p>
+            </>
+          )}
+        </div>
+      </section>
+
+      <footer className="neon border-t border-white/10 py-10">
+        <div className="mx-auto flex max-w-[1180px] flex-wrap items-center gap-x-7 gap-y-3 px-5 text-[12.5px]">
+          <Logo compact />
+          <span className="text-[color:var(--neon-ink-faint)]">
+            © {new Date().getFullYear()} AI Invoice Generator
           </span>
-
-          <div className="ml-auto flex items-center gap-2">
-            <button
-              type="button"
-              onClick={toggle}
-              aria-label={theme === "dark" ? "Switch to light theme" : "Switch to dark theme"}
-              className="btn btn-outline w-[2.125rem] px-0 text-sm"
-            >
-              {theme === "dark" ? "☀" : "☾"}
-            </button>
-
-            <select
-              value={pageSize}
-              onChange={(e) => setPageSize(e.target.value as PageSize)}
-              aria-label="Page size"
-              className="h-[2.125rem] rounded-[7px] border border-border-strong bg-surface px-2 text-[13px] text-text focus:border-accent focus:outline-none"
-            >
-              <option value="A4">A4</option>
-              <option value="Letter">Letter</option>
-            </select>
-
-            <button type="button" onClick={reset} className="btn btn-ghost hidden sm:inline-flex">
-              Clear
-            </button>
-
-            <button
-              type="button"
-              onClick={() => setPreview((v) => !v)}
-              aria-pressed={preview}
-              className="btn btn-outline"
-            >
-              {preview ? "Keep editing" : "Preview"}
-            </button>
-
-            <button
-              type="button"
-              onClick={handleDownload}
-              disabled={downloading}
-              className="btn btn-primary"
-            >
-              {downloading ? "Generating…" : "Download PDF"}
-            </button>
-          </div>
+          <a href="/help" className="neon-link ml-auto">
+            Help
+          </a>
+          <a href="/history" className="neon-link">
+            History
+          </a>
         </div>
-
-        {error && (
-          <div
-            role="alert"
-            className="border-t px-5 py-2 text-[13px]"
-            style={{
-              background: "var(--danger-soft)",
-              borderColor: "var(--danger)",
-              color: "var(--danger)",
-            }}
-          >
-            {error}
-          </div>
-        )}
-      </header>
-
-      <main className="px-4 pb-20 pt-7 sm:pt-10">
-        <div
-          className="mx-auto w-full max-w-[860px] rounded-xl"
-          style={{ boxShadow: "var(--shadow-sheet)" }}
-        >
-          <InvoiceDocument
-            invoice={invoice}
-            totals={totals}
-            editable={!preview}
-            onUpdate={update}
-            onUpdateItem={updateItem}
-            onAddItem={addItem}
-            onRemoveItem={removeItem}
-            onMoveItem={moveItem}
-          />
-        </div>
-
-        <p className="no-print mx-auto mt-5 max-w-[860px] text-center text-xs text-text-faint">
-          {preview
-            ? "This is exactly how your PDF will look."
-            : "Click any field on the invoice to edit it. Nothing is sent anywhere until you download."}
-        </p>
-      </main>
+      </footer>
     </div>
-  );
-}
-
-function Brand() {
-  return (
-    <a href="/" className="flex items-center gap-2.5">
-      <span
-        className="flex h-7 w-7 items-center justify-center rounded-[7px] text-[13px] font-bold"
-        style={{ background: "var(--accent)", color: "var(--accent-text)" }}
-        aria-hidden
-      >
-        ₨
-      </span>
-      <span className="text-[15px] font-semibold tracking-[-0.01em]">Invoicely</span>
-    </a>
   );
 }

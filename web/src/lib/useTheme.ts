@@ -37,12 +37,16 @@ export function useTheme() {
   return { theme, setTheme, toggle };
 }
 
-/** Runs before paint. Kept as a string so it can be inlined in <head>. */
+/**
+ * Runs before paint. Kept as a string so it can be inlined in <head>.
+ *
+ * Dark is the default rather than the OS preference: the neon band the page
+ * opens on is dark regardless, so a light body underneath it reads as two
+ * unrelated designs stacked. A stored choice still wins.
+ */
 export const THEME_INIT_SCRIPT = `
 (function(){try{
   var s = localStorage.getItem('${STORAGE_KEY}');
-  var dark = s ? s === 'dark'
-    : window.matchMedia('(prefers-color-scheme: dark)').matches;
-  if (dark) document.documentElement.classList.add('dark');
-}catch(e){}})();
+  if (s !== 'light') document.documentElement.classList.add('dark');
+}catch(e){document.documentElement.classList.add('dark');}})();
 `;

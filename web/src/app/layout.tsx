@@ -15,9 +15,9 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "Free Invoice Generator — Create and download a PDF invoice",
+  title: "AI Invoice Generator — Create and download a PDF invoice free",
   description:
-    "Create a professional invoice and download it as a PDF in under two minutes. No signup required. Multi-currency, with tax, discount, and shipping support.",
+    "Describe the job or upload a photo, and get a professional PDF invoice in under a minute. Free, no signup, multi-currency.",
 };
 
 export default function RootLayout({
