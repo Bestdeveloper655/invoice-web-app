@@ -3,11 +3,22 @@
 /**
  * Intro band.
  *
- * Deliberately short: the product's whole promise is "start typing", so the
- * hero's job is to name the thing and get out of the way of the invoice
- * directly below it.
+ * The two calls to action are the real ones — the same preview and download
+ * the toolbar exposes — so a visitor never has to hunt for them after
+ * scrolling. Preview also scrolls down, since previewing something you cannot
+ * see is meaningless.
  */
-export function Hero({ onStart }: { onStart: () => void }) {
+export function Hero({
+  onPreview,
+  onDownload,
+  downloading,
+  disabled,
+}: {
+  onPreview: () => void;
+  onDownload: () => void;
+  downloading: boolean;
+  disabled: boolean;
+}) {
   return (
     <section className="relative z-10 mx-auto max-w-[1180px] px-5 pb-24 pt-14 sm:pb-32 sm:pt-20">
       <div className="max-w-[620px]">
@@ -30,17 +41,20 @@ export function Hero({ onStart }: { onStart: () => void }) {
         <div className="mt-9 flex flex-wrap items-center gap-3">
           <button
             type="button"
-            onClick={onStart}
+            onClick={onPreview}
+            disabled={disabled}
+            className="neon-outline inline-flex h-11 items-center rounded-full px-7 text-[13.5px] disabled:opacity-50"
+          >
+            Preview
+          </button>
+          <button
+            type="button"
+            onClick={onDownload}
+            disabled={downloading || disabled}
             className="neon-cta inline-flex h-11 items-center rounded-full px-7 text-[13.5px] font-semibold tracking-wide"
           >
-            Create an invoice
+            {downloading ? "Generating…" : "Download PDF"}
           </button>
-          <a
-            href="#invoice"
-            className="neon-outline inline-flex h-11 items-center rounded-full px-6 text-[13.5px]"
-          >
-            See the template
-          </a>
         </div>
 
         <p className="mt-7 text-[12px] text-[color:var(--neon-ink-faint)]">

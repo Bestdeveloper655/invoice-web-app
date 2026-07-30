@@ -39,6 +39,12 @@ export default function Home() {
     sheetRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
   }
 
+  /** Preview from the hero: switch mode, then bring the sheet into view. */
+  function previewFromHero() {
+    setPreview(true);
+    scrollToSheet();
+  }
+
   async function handleDownload() {
     if (!invoice) return;
     setDownloading(true);
@@ -62,7 +68,12 @@ export default function Home() {
           a dark base. The page below follows the theme toggle. */}
       <div className="neon neon-drift">
         <SiteHeader />
-        <Hero onStart={scrollToSheet} />
+        <Hero
+          onPreview={previewFromHero}
+          onDownload={handleDownload}
+          downloading={downloading}
+          disabled={!invoice}
+        />
       </div>
 
       <section id="invoice" ref={sheetRef} className="scroll-mt-4">
