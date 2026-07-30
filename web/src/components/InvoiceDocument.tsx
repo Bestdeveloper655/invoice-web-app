@@ -42,8 +42,11 @@ export function InvoiceDocument({
     onUpdate({ [key]: { ...invoice[key], ...patch } } as Partial<Invoice>);
 
   return (
-    <article className="sheet mx-auto w-full max-w-[820px] rounded-lg px-8 py-10 text-[13.5px] leading-relaxed shadow-lg sm:px-14 sm:py-14">
-      <header className="mb-9 flex items-start justify-between gap-8">
+    <article className="sheet mx-auto w-full max-w-[820px] rounded-lg px-5 py-8 text-[13.5px] leading-relaxed shadow-lg sm:px-14 sm:py-14">
+      {/* Stacks below ~640px: the meta block needs a fixed width to keep its
+          labels and values aligned, which does not fit beside the title on a
+          phone. */}
+      <header className="mb-9 flex flex-col gap-6 sm:flex-row sm:items-start sm:justify-between sm:gap-8">
         <div className="min-w-0 flex-1">
           <LogoSlot
             value={invoice.logo_data_uri}
@@ -53,7 +56,7 @@ export function InvoiceDocument({
           <h1 className="text-[30px] font-bold leading-none tracking-tight">Invoice</h1>
         </div>
 
-        <div className="w-[260px] shrink-0 text-right text-[12.5px] text-[color:var(--ink-soft)]">
+        <div className="w-full shrink-0 text-right text-[12.5px] text-[color:var(--ink-soft)] sm:w-[260px]">
           <MetaRow label="Number" editable={editable}>
             <InlineText
               value={invoice.number}
@@ -107,7 +110,7 @@ export function InvoiceDocument({
         </div>
       </header>
 
-      <div className="mb-9 grid grid-cols-2 gap-10">
+      <div className="mb-9 grid grid-cols-1 gap-7 sm:grid-cols-2 sm:gap-10">
         <PartyBlock
           label="From"
           party={invoice.sender}
@@ -271,7 +274,7 @@ export function InvoiceDocument({
       </div>
 
       {(editable || invoice.notes || invoice.terms) && (
-        <footer className="mt-10 grid grid-cols-2 gap-10 text-[12.5px]">
+        <footer className="mt-10 grid grid-cols-1 gap-7 text-[12.5px] sm:grid-cols-2 sm:gap-10">
           <FooterBlock
             label="Notes"
             value={invoice.notes}

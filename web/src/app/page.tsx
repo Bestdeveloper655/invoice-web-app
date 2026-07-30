@@ -79,8 +79,11 @@ export default function Home() {
       <section id="invoice" ref={sheetRef} className="scroll-mt-4">
         {/* Toolbar. Sticky so Download stays reachable however far you scroll. */}
         <div className="no-print sticky top-0 z-20 border-b border-border bg-surface/92 backdrop-blur-md">
-          <div className="mx-auto flex h-14 max-w-[1180px] items-center gap-3 px-5">
-            <div className="flex items-center gap-3">
+          {/* Wraps rather than fixes its height: at ~400px the control row is
+              wider than the viewport, and a fixed-height flex row would push
+              Download off-screen instead of onto a second line. */}
+          <div className="mx-auto flex min-h-14 max-w-[1180px] flex-wrap items-center gap-x-3 gap-y-2 px-4 py-2 sm:px-5">
+            <div className="hidden items-center gap-3 sm:flex">
               <span className="text-[13px] font-medium text-text">Your invoice</span>
               <span className="text-xs text-text-faint" aria-live="polite">
                 {saveState === "saving"
@@ -91,7 +94,7 @@ export default function Home() {
               </span>
             </div>
 
-            <div className="ml-auto flex items-center gap-2">
+            <div className="flex w-full flex-wrap items-center gap-2 sm:ml-auto sm:w-auto sm:flex-nowrap">
               <button
                 type="button"
                 onClick={toggle}
@@ -134,7 +137,9 @@ export default function Home() {
                 type="button"
                 onClick={handleDownload}
                 disabled={downloading || !invoice}
-                className="btn neon-cta rounded-full font-semibold"
+                /* Full width on its own row below sm — the control row is too
+                   narrow to fit it inline on a phone. */
+                className="btn neon-cta w-full rounded-full font-semibold sm:w-auto"
               >
                 {downloading ? "Generating…" : "Download PDF"}
               </button>

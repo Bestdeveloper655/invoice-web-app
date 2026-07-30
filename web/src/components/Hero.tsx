@@ -21,7 +21,7 @@ export function Hero({
 }) {
   return (
     <section className="relative z-10 mx-auto max-w-[1180px] px-5 pb-24 pt-14 sm:pb-32 sm:pt-20">
-      <div className="max-w-[620px]">
+      <div className="mx-auto max-w-[720px] text-center">
         <p className="neon-sub mb-5 text-[11px] text-[color:var(--neon-ink-faint)]">
           Free · No signup required
         </p>
@@ -32,13 +32,13 @@ export function Hero({
           Generator
         </h1>
 
-        <p className="mt-6 max-w-[480px] text-[14.5px] leading-relaxed text-[color:var(--neon-ink-soft)]">
+        <p className="mx-auto mt-6 max-w-[520px] text-[14.5px] leading-relaxed text-[color:var(--neon-ink-soft)]">
           Describe the job in plain words, or drop in a photo of a handwritten
           bill — and get a clean, professional PDF invoice in under a minute.
           Multi-currency, tax and discounts included.
         </p>
 
-        <div className="mt-9 flex flex-wrap items-center gap-3">
+        <div className="mt-9 flex flex-wrap items-center justify-center gap-3">
           <button
             type="button"
             onClick={onPreview}
