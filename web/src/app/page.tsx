@@ -4,6 +4,7 @@ import { useMemo, useRef, useState } from "react";
 
 import { Hero } from "@/components/Hero";
 import { InvoiceDocument } from "@/components/InvoiceDocument";
+import { InvoiceForm } from "@/components/InvoiceForm";
 import { SheetControls } from "@/components/SheetControls";
 import { Logo, SiteHeader } from "@/components/SiteHeader";
 import { ApiError, downloadPdf } from "@/lib/api";
@@ -97,29 +98,27 @@ export default function Home() {
           {!invoice || !totals ? (
             <p className="py-20 text-center text-sm text-text-muted">Loading…</p>
           ) : (
-            <div className="mx-auto flex max-w-[1120px] flex-col gap-5 lg:flex-row lg:items-start lg:gap-7">
-              {/* Controls come first in the DOM on narrow screens so they sit
-                  above the sheet, and move to the right of it on wide ones. */}
-              <aside className="no-print order-1 w-full lg:order-2 lg:sticky lg:top-6 lg:w-[240px] lg:shrink-0">
-                <SheetControls
-                  pageSize={pageSize}
-                  onPageSize={setPageSize}
-                  onClear={reset}
-                  onPreview={() => setPreview((v) => !v)}
-                  onDownload={handleDownload}
-                  preview={preview}
-                  downloading={downloading}
-                  disabled={!invoice}
-                  saveState={saveState}
-                />
-              </aside>
+            <div className="mx-auto max-w-[1500px] space-y-5">
+              <SheetControls
+                pageSize={pageSize}
+                onPageSize={setPageSize}
+                onClear={reset}
+                onPreview={() => setPreview((v) => !v)}
+                onDownload={handleDownload}
+                preview={preview}
+                downloading={downloading}
+                disabled={!invoice}
+                saveState={saveState}
+              />
 
-              <div className="order-2 min-w-0 flex-1 lg:order-1">
-                <div className="rounded-xl" style={{ boxShadow: "var(--shadow-sheet)" }}>
-                  <InvoiceDocument
+              {/* Two panels above `xl`: form left, live preview right. Below
+                  that there is not enough width for both, so the Preview
+                  button swaps between them instead. */}
+              <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_minmax(0,760px)] xl:items-start">
+                <div className={preview ? "hidden xl:block" : ""}>
+                  <InvoiceForm
                     invoice={invoice}
                     totals={totals}
-                    editable={!preview}
                     onUpdate={update}
                     onUpdateItem={updateItem}
                     onAddItem={addItem}
@@ -128,11 +127,19 @@ export default function Home() {
                   />
                 </div>
 
-                <p className="no-print mt-5 text-center text-xs text-text-faint">
-                  {preview
-                    ? "This is exactly how your PDF will look."
-                    : "Click any field on the invoice to edit it."}
-                </p>
+                <div
+                  className={[
+                    preview ? "" : "hidden xl:block",
+                    "xl:sticky xl:top-6",
+                  ].join(" ")}
+                >
+                  <div className="rounded-xl" style={{ boxShadow: "var(--shadow-sheet)" }}>
+                    <InvoiceDocument invoice={invoice} totals={totals} />
+                  </div>
+                  <p className="no-print mt-3 text-center text-xs text-text-faint">
+                    This is exactly how your PDF will look.
+                  </p>
+                </div>
               </div>
             </div>
           )}

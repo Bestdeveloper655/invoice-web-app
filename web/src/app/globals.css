@@ -34,6 +34,9 @@
   --shadow-sheet: 0 1px 2px rgba(28, 25, 23, 0.04),
     0 12px 32px -8px rgba(28, 25, 23, 0.10);
 
+  --table-head-bg: #16121f;
+  --table-head-text: #ffffff;
+
 }
 
 .dark {
@@ -59,6 +62,9 @@
 
   --ring: rgba(139, 130, 245, 0.30);
   --shadow-sheet: 0 1px 2px rgba(0, 0, 0, 0.4), 0 16px 40px -12px rgba(0, 0, 0, 0.6);
+
+  --table-head-bg: #241d38;
+  --table-head-text: #e8e4f5;
 
 }
 
@@ -145,6 +151,58 @@ body {
   background: transparent;
   border-color: transparent;
   cursor: default;
+}
+
+/*
+ * Form controls.
+ *
+ * Explicitly boxed, unlike the invisible-until-hover fields the sheet used.
+ * The form is a form now, not a document pretending to be one, so the
+ * affordance should be obvious.
+ */
+.input {
+  width: 100%;
+  height: 2.375rem;
+  padding: 0 0.7rem;
+  border-radius: 8px;
+  border: 1px solid var(--border-strong);
+  background: var(--surface);
+  color: var(--text);
+  font-size: 0.875rem;
+  transition:
+    border-color 120ms ease,
+    box-shadow 120ms ease;
+}
+.input::placeholder {
+  color: var(--text-faint);
+}
+.input:hover:not(:focus):not(:disabled) {
+  border-color: var(--text-faint);
+}
+.input:focus {
+  outline: none;
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--ring);
+}
+textarea.input {
+  height: auto;
+  min-height: 4.5rem;
+  padding: 0.55rem 0.7rem;
+  line-height: 1.5;
+  resize: vertical;
+}
+.input-label {
+  display: block;
+  margin-bottom: 0.35rem;
+  font-size: 0.75rem;
+  color: var(--text-muted);
+}
+
+/* The line-items header bar. Inverted against the page so it anchors the
+   table, matching the reference in both themes. */
+.table-head {
+  background: var(--table-head-bg);
+  color: var(--table-head-text);
 }
 
 /* Buttons in the top bar. */
