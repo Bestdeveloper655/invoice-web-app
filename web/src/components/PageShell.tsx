@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 
 import { Aurora } from "./Aurora";
+import { SiteFooter } from "./SiteFooter";
 import { SiteHeader } from "./SiteHeader";
 
 /** Shared frame for the secondary pages, so they share the page backdrop. */
@@ -29,8 +30,9 @@ export function PageShell({
           )}
         </div>
         {children && (
-          <main className="mx-auto max-w-[1500px] px-6 pb-24 sm:px-8">{children}</main>
+          <main className="mx-auto max-w-[1500px] px-6 pb-20 sm:px-8">{children}</main>
         )}
+        <SiteFooter />
       </div>
     </>
   );

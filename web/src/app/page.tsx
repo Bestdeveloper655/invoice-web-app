@@ -7,7 +7,8 @@ import { Hero } from "@/components/Hero";
 import { InvoiceDocument } from "@/components/InvoiceDocument";
 import { InvoiceForm } from "@/components/InvoiceForm";
 import { SheetControls } from "@/components/SheetControls";
-import { Logo, SiteHeader } from "@/components/SiteHeader";
+import { SiteFooter } from "@/components/SiteFooter";
+import { SiteHeader } from "@/components/SiteHeader";
 import { ApiError, downloadPdf } from "@/lib/api";
 import { computeTotals } from "@/lib/invoice/totals";
 import type { PageSize } from "@/lib/invoice/types";
@@ -144,23 +145,7 @@ export default function Home() {
           )}
         </section>
 
-        <footer className="px-5 pb-12 sm:px-8">
-          <div className="panel mx-auto flex max-w-[1500px] flex-wrap items-center gap-x-7 gap-y-3 px-5 py-5 text-[12.5px]">
-            <Logo compact />
-            <span className="text-text-faint">
-              © {new Date().getFullYear()} AI Invoice Generator
-            </span>
-            <a
-              href="/help"
-              className="ml-auto text-text-muted transition hover:text-text"
-            >
-              Help
-            </a>
-            <a href="/history" className="text-text-muted transition hover:text-text">
-              History
-            </a>
-          </div>
-        </footer>
+        <SiteFooter />
       </div>
     </>
   );
