@@ -5,7 +5,8 @@ from fastapi.middleware.cors import CORSMiddleware
 from playwright.async_api import async_playwright
 
 from app.config import settings
-from app.routers import pdf
+from app.db import dispose_engine
+from app.routers import auth, pdf
 
 
 @asynccontextmanager
@@ -22,6 +23,7 @@ async def lifespan(app: FastAPI):
     finally:
         await app.state.browser.close()
         await playwright.stop()
+        await dispose_engine()
 
 
 app = FastAPI(title=settings.app_name, lifespan=lifespan)
@@ -29,10 +31,14 @@ app = FastAPI(title=settings.app_name, lifespan=lifespan)
 app.add_middleware(
     CORSMiddleware,
     allow_origins=settings.cors_origins,
+    # Required for the session cookie to be sent cross-origin from the Next.js
+    # dev server. Note this forbids a wildcard origin — hence the explicit list.
+    allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
 )
 
+app.include_router(auth.router)
 app.include_router(pdf.router)
 
 

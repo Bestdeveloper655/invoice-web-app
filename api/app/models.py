@@ -1,0 +1,279 @@
+"""SQLAlchemy models.
+
+Two conventions run through this file:
+
+1. **Money is BIGINT in minor units.** Never float, never NUMERIC for amounts —
+   the same rule as `services/money.py`.
+2. **An invoice is a snapshot.** Sender and client details are copied onto the
+   invoice at save time, and totals are stored rather than recomputed. A sent
+   invoice is a record of what the customer was billed; it must not change
+   because a rate was edited or the totals engine was fixed afterwards.
+"""
+
+from __future__ import annotations
+
+import uuid
+from datetime import date, datetime
+from decimal import Decimal
+
+from sqlalchemy import (
+    BigInteger,
+    Boolean,
+    Date,
+    DateTime,
+    ForeignKey,
+    Index,
+    Integer,
+    Numeric,
+    String,
+    Text,
+    UniqueConstraint,
+    func,
+)
+from sqlalchemy.dialects.postgresql import JSONB, UUID
+from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
+
+
+class Base(DeclarativeBase):
+    pass
+
+
+def _pk() -> Mapped[uuid.UUID]:
+    return mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+
+
+def _created_at() -> Mapped[datetime]:
+    return mapped_column(
+        DateTime(timezone=True), server_default=func.now(), nullable=False
+    )
+
+
+class User(Base):
+    __tablename__ = "users"
+
+    id: Mapped[uuid.UUID] = _pk()
+    email: Mapped[str] = mapped_column(String(320), unique=True, index=True)
+    name: Mapped[str] = mapped_column(String(200), default="")
+
+    # Null once Google OAuth lands and a user has no password of their own.
+    password_hash: Mapped[str | None] = mapped_column(String(255), default=None)
+    auth_provider: Mapped[str] = mapped_column(String(20), default="password")
+
+    # Kept even though billing is out of scope this phase, so gating and the
+    # admin dashboard have something to read without a later migration.
+    plan: Mapped[str] = mapped_column(String(20), default="free")
+    is_admin: Mapped[bool] = mapped_column(Boolean, default=False)
+    ai_quota_used: Mapped[int] = mapped_column(Integer, default=0)
+
+    # One logo per user rather than a copy on every invoice — a 2 MB logo
+    # base64-encoded onto each row would dominate the table. The trade-off is
+    # that re-downloading an old invoice picks up the current logo.
+    logo_data_uri: Mapped[str | None] = mapped_column(Text, default=None)
+
+    # Default sender block, so the "From" section is prefilled on every invoice.
+    sender: Mapped[dict] = mapped_column(JSONB, default=dict)
+
+    next_invoice_seq: Mapped[int] = mapped_column(Integer, default=1)
+
+    created_at: Mapped[datetime] = _created_at()
+
+    clients: Mapped[list[Client]] = relationship(
+        back_populates="user", cascade="all, delete-orphan"
+    )
+    invoices: Mapped[list[Invoice]] = relationship(
+        back_populates="user", cascade="all, delete-orphan"
+    )
+
+
+class PasswordResetToken(Base):
+    """Reset tokens.
+
+    The token mechanism exists now; delivery does not — there is no email
+    provider in this phase, so an admin issues these from the dashboard. When
+    email arrives, only the sending call needs adding.
+    """
+
+    __tablename__ = "password_reset_tokens"
+
+    id: Mapped[uuid.UUID] = _pk()
+    user_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), index=True
+    )
+    token_hash: Mapped[str] = mapped_column(String(255), unique=True, index=True)
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    used_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), default=None
+    )
+    created_at: Mapped[datetime] = _created_at()
+
+
+class Client(Base):
+    """A user's customer. Never a login — see `users` for that."""
+
+    __tablename__ = "clients"
+
+    id: Mapped[uuid.UUID] = _pk()
+    user_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), index=True
+    )
+    name: Mapped[str] = mapped_column(String(200))
+    address: Mapped[str] = mapped_column(Text, default="")
+    email: Mapped[str] = mapped_column(String(320), default="")
+    phone: Mapped[str] = mapped_column(String(50), default="")
+    tax_number: Mapped[str] = mapped_column(String(100), default="")
+    created_at: Mapped[datetime] = _created_at()
+
+    user: Mapped[User] = relationship(back_populates="clients")
+    invoices: Mapped[list[Invoice]] = relationship(back_populates="client")
+
+    __table_args__ = (
+        # Clicking a client prefills the editor, so the list is always read
+        # per-user and ordered by name.
+        Index("ix_clients_user_name", "user_id", "name"),
+        UniqueConstraint("user_id", "name", name="uq_clients_user_name"),
+    )
+
+
+class Invoice(Base):
+    __tablename__ = "invoices"
+
+    id: Mapped[uuid.UUID] = _pk()
+    user_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), index=True
+    )
+    # Soft link for filtering and per-client reporting. The details the PDF
+    # renders come from the `client` snapshot below, not from this row.
+    client_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("clients.id", ondelete="SET NULL"), default=None, index=True
+    )
+
+    number: Mapped[str] = mapped_column(String(80))
+    currency: Mapped[str] = mapped_column(String(3))
+    issue_date: Mapped[date | None] = mapped_column(Date, default=None)
+    due_date: Mapped[date | None] = mapped_column(Date, default=None)
+    payment_terms: Mapped[str] = mapped_column(String(120), default="")
+    status: Mapped[str] = mapped_column(String(20), default="draft", index=True)
+
+    # Frozen copies of both parties as printed.
+    sender: Mapped[dict] = mapped_column(JSONB, default=dict)
+    client_snapshot: Mapped[dict] = mapped_column(JSONB, default=dict)
+
+    # Adjustment inputs, kept so the invoice can be reopened for editing.
+    tax_type: Mapped[str] = mapped_column(String(10), default="none")
+    tax_value: Mapped[Decimal] = mapped_column(Numeric(12, 4), default=0)
+    discount_type: Mapped[str] = mapped_column(String(10), default="none")
+    discount_value: Mapped[Decimal] = mapped_column(Numeric(12, 4), default=0)
+
+    # Frozen results. Never recomputed on read.
+    subtotal_minor: Mapped[int] = mapped_column(BigInteger, default=0)
+    discount_minor: Mapped[int] = mapped_column(BigInteger, default=0)
+    tax_minor: Mapped[int] = mapped_column(BigInteger, default=0)
+    shipping_minor: Mapped[int] = mapped_column(BigInteger, default=0)
+    total_minor: Mapped[int] = mapped_column(BigInteger, default=0)
+    amount_paid_minor: Mapped[int] = mapped_column(BigInteger, default=0)
+
+    notes: Mapped[str] = mapped_column(Text, default="")
+    terms: Mapped[str] = mapped_column(Text, default="")
+
+    # Unguessable so a hosted invoice URL can't be enumerated.
+    share_token: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), default=uuid.uuid4, unique=True, index=True
+    )
+
+    created_at: Mapped[datetime] = _created_at()
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), onupdate=func.now()
+    )
+
+    user: Mapped[User] = relationship(back_populates="invoices")
+    client: Mapped[Client | None] = relationship(back_populates="invoices")
+    items: Mapped[list[InvoiceItem]] = relationship(
+        back_populates="invoice",
+        cascade="all, delete-orphan",
+        order_by="InvoiceItem.position",
+    )
+
+    __table_args__ = (
+        # The history list is "my most recent invoices", so this is the index
+        # that matters most.
+        Index("ix_invoices_user_created", "user_id", "created_at"),
+        UniqueConstraint("user_id", "number", name="uq_invoices_user_number"),
+    )
+
+
+class InvoiceItem(Base):
+    __tablename__ = "invoice_items"
+
+    id: Mapped[uuid.UUID] = _pk()
+    invoice_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("invoices.id", ondelete="CASCADE"), index=True
+    )
+    # Order is user-controlled via the reorder buttons, so it must be explicit
+    # rather than inferred from insertion order.
+    position: Mapped[int] = mapped_column(Integer, default=0)
+
+    description: Mapped[str] = mapped_column(Text, default="")
+    quantity: Mapped[Decimal] = mapped_column(Numeric(18, 4), default=1)
+    rate_minor: Mapped[int] = mapped_column(BigInteger, default=0)
+    amount_minor: Mapped[int] = mapped_column(BigInteger, default=0)
+
+    invoice: Mapped[Invoice] = relationship(back_populates="items")
+
+
+class RecurringSchedule(Base):
+    """Generates a fresh invoice from a source invoice on a cadence.
+
+    With no email in this phase the generated invoice lands in the user's
+    history for them to download — the schedule creates the work, delivery
+    stays manual.
+    """
+
+    __tablename__ = "recurring_schedules"
+
+    id: Mapped[uuid.UUID] = _pk()
+    user_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), index=True
+    )
+    source_invoice_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("invoices.id", ondelete="CASCADE")
+    )
+
+    frequency: Mapped[str] = mapped_column(
+        String(20)
+    )  # weekly|monthly|quarterly|yearly
+    next_run_at: Mapped[date] = mapped_column(Date, index=True)
+    last_run_at: Mapped[date | None] = mapped_column(Date, default=None)
+    active: Mapped[bool] = mapped_column(Boolean, default=True)
+    created_at: Mapped[datetime] = _created_at()
+
+
+class AiUsageLog(Base):
+    """Per-call ledger for AI spend.
+
+    Written even when a call fails: a refused or errored request can still
+    consume input tokens, and an unrecorded cost is one you cannot explain
+    when the bill arrives.
+    """
+
+    __tablename__ = "ai_usage_log"
+
+    id: Mapped[uuid.UUID] = _pk()
+    user_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("users.id", ondelete="SET NULL"), default=None
+    )
+    feature: Mapped[str] = mapped_column(String(40))  # generate|extract|rewrite
+    model: Mapped[str] = mapped_column(String(60))
+    input_tokens: Mapped[int] = mapped_column(Integer, default=0)
+    output_tokens: Mapped[int] = mapped_column(Integer, default=0)
+    # Written at call time from the rate for that model. Not derived on read —
+    # model prices change, and last month's numbers must not move.
+    cost_usd: Mapped[Decimal] = mapped_column(Numeric(12, 6), default=0)
+    succeeded: Mapped[bool] = mapped_column(Boolean, default=True)
+    error: Mapped[str | None] = mapped_column(Text, default=None)
+    created_at: Mapped[datetime] = _created_at()
+
+    __table_args__ = (
+        # Both dashboard queries: spend over time, and spend per user.
+        Index("ix_ai_usage_created", "created_at"),
+        Index("ix_ai_usage_user_created", "user_id", "created_at"),
+    )

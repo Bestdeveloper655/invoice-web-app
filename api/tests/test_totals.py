@@ -14,9 +14,7 @@ def flat(v: int) -> Adjustment:
 
 def invoice(**kw) -> Invoice:
     """3 units at 5,000.00 -> subtotal 15,000.00 (1_500_000 minor)."""
-    return Invoice(
-        items=[LineItem(quantity=Decimal(3), rate_minor=500_000)], **kw
-    )
+    return Invoice(items=[LineItem(quantity=Decimal(3), rate_minor=500_000)], **kw)
 
 
 def test_subtotal_sums_line_amounts():
@@ -83,9 +81,7 @@ def test_percent_rounds_half_up():
 
 
 def test_fractional_quantity():
-    t = compute(
-        Invoice(items=[LineItem(quantity=Decimal("2.5"), rate_minor=100_000)])
-    )
+    t = compute(Invoice(items=[LineItem(quantity=Decimal("2.5"), rate_minor=100_000)]))
     assert t.subtotal_minor == 250_000
 
 

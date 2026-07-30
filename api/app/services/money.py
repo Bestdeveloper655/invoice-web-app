@@ -9,9 +9,26 @@ from decimal import ROUND_HALF_UP, Decimal
 
 # ISO 4217 exponents that aren't 2. Everything else defaults to 2.
 _EXPONENTS = {
-    "JPY": 0, "KRW": 0, "VND": 0, "CLP": 0, "ISK": 0, "PYG": 0,
-    "UGX": 0, "RWF": 0, "XAF": 0, "XOF": 0, "XPF": 0, "KMF": 0, "DJF": 0,
-    "BHD": 3, "IQD": 3, "JOD": 3, "KWD": 3, "LYD": 3, "OMR": 3, "TND": 3,
+    "JPY": 0,
+    "KRW": 0,
+    "VND": 0,
+    "CLP": 0,
+    "ISK": 0,
+    "PYG": 0,
+    "UGX": 0,
+    "RWF": 0,
+    "XAF": 0,
+    "XOF": 0,
+    "XPF": 0,
+    "KMF": 0,
+    "DJF": 0,
+    "BHD": 3,
+    "IQD": 3,
+    "JOD": 3,
+    "KWD": 3,
+    "LYD": 3,
+    "OMR": 3,
+    "TND": 3,
 }
 
 
