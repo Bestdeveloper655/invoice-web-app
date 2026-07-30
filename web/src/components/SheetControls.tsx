@@ -1,27 +1,69 @@
 "use client";
 
 import type { PageSize } from "@/lib/invoice/types";
+import type { SaveState } from "@/lib/useInvoice";
 
 /**
- * Document controls, parked beside the sheet rather than in the toolbar.
+ * Everything that acts on the invoice, in one panel beside the sheet.
  *
- * These are settings you touch once (paper size) or rarely (clear), so they do
- * not belong next to the actions you use constantly. Renders as a stacked
- * panel next to the sheet on wide screens and a single row above it on narrow
- * ones.
+ * This replaced the toolbar that used to sit under the hero — the actions were
+ * duplicated between the two, and the strip cut across the gradient. On wide
+ * screens the panel sticks alongside the document so Download stays reachable
+ * while scrolling; on narrow ones it sits above the sheet, alongside the same
+ * pair of buttons in the hero.
  */
 export function SheetControls({
   pageSize,
   onPageSize,
   onClear,
+  onPreview,
+  onDownload,
+  preview,
+  downloading,
+  disabled,
+  saveState,
 }: {
   pageSize: PageSize;
   onPageSize: (size: PageSize) => void;
   onClear: () => void;
+  onPreview: () => void;
+  onDownload: () => void;
+  preview: boolean;
+  downloading: boolean;
+  disabled: boolean;
+  saveState: SaveState;
 }) {
   return (
     <div className="rounded-xl border border-border bg-surface p-3.5 lg:p-4">
-      <div className="flex items-center gap-3 lg:block">
+      <div className="mb-3 flex items-baseline justify-between">
+        <span className="text-[13px] font-medium text-text">Your invoice</span>
+        <span className="text-[11.5px] text-text-faint" aria-live="polite">
+          {saveState === "saving" ? "Saving…" : saveState === "saved" ? "Saved" : ""}
+        </span>
+      </div>
+
+      {/* Side by side on narrow screens to keep the panel short, stacked once
+          there is a column to fill. */}
+      <div className="flex gap-2 lg:flex-col">
+        <button
+          type="button"
+          onClick={onDownload}
+          disabled={downloading || disabled}
+          className="btn neon-cta flex-[1.4] rounded-full font-semibold lg:flex-none lg:w-full"
+        >
+          {downloading ? "Generating…" : "Download PDF"}
+        </button>
+        <button
+          type="button"
+          onClick={onPreview}
+          aria-pressed={preview}
+          className="btn btn-outline flex-1 lg:w-full lg:flex-none"
+        >
+          {preview ? "Keep editing" : "Preview"}
+        </button>
+      </div>
+
+      <div className="mt-3 flex items-end gap-3 border-t border-border pt-3 lg:mt-4 lg:block lg:pt-4">
         <div className="min-w-0 flex-1 lg:mb-4">
           <label
             htmlFor="page-size"
@@ -40,11 +82,11 @@ export function SheetControls({
           </select>
         </div>
 
-        <div className="shrink-0 lg:border-t lg:border-border lg:pt-4">
+        <div className="shrink-0">
           <button
             type="button"
             onClick={onClear}
-            className="btn btn-outline mt-[1.35rem] w-full lg:mt-0"
+            className="btn btn-outline w-full"
           >
             Clear invoice
           </button>

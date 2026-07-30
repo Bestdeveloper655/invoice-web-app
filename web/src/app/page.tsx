@@ -78,69 +78,38 @@ export default function Home() {
       {/* band-fade carries the hero's violet down over ~420px so there is no
           hard seam between the band and the page. */}
       <section id="invoice" ref={sheetRef} className="band-fade scroll-mt-4">
-        {/* Only the two actions you use repeatedly. Sticky, so Download stays
-            reachable however far down the invoice you are. */}
-        <div className="no-print sticky top-0 z-20 border-b border-border bg-surface/80 backdrop-blur-md">
-          <div className="mx-auto flex min-h-14 max-w-[1180px] items-center gap-3 px-4 py-2 sm:px-5">
-            <div className="hidden items-center gap-3 sm:flex">
-              <span className="text-[13px] font-medium text-text">Your invoice</span>
-              <span className="text-xs text-text-faint" aria-live="polite">
-                {saveState === "saving"
-                  ? "Saving…"
-                  : saveState === "saved"
-                    ? "Saved"
-                    : ""}
-              </span>
-            </div>
-
-            <div className="flex w-full items-center gap-2 sm:ml-auto sm:w-auto">
-              <button
-                type="button"
-                onClick={() => setPreview((v) => !v)}
-                aria-pressed={preview}
-                className="btn btn-outline"
-              >
-                {preview ? "Keep editing" : "Preview"}
-              </button>
-
-              <button
-                type="button"
-                onClick={handleDownload}
-                disabled={downloading || !invoice}
-                className="btn neon-cta ml-auto rounded-full font-semibold sm:ml-0"
-              >
-                {downloading ? "Generating…" : "Download PDF"}
-              </button>
-            </div>
+        {error && (
+          <div
+            role="alert"
+            className="border-b px-5 py-2.5 text-center text-[13px]"
+            style={{
+              background: "var(--danger-soft)",
+              borderColor: "var(--danger)",
+              color: "var(--danger)",
+            }}
+          >
+            {error}
           </div>
+        )}
 
-          {error && (
-            <div
-              role="alert"
-              className="border-t px-5 py-2 text-[13px]"
-              style={{
-                background: "var(--danger-soft)",
-                borderColor: "var(--danger)",
-                color: "var(--danger)",
-              }}
-            >
-              {error}
-            </div>
-          )}
-        </div>
-
-        <div className="px-4 pb-24 pt-8">
+        <div className="px-4 pb-24 pt-10">
           {!invoice || !totals ? (
             <p className="py-20 text-center text-sm text-text-muted">Loading…</p>
           ) : (
             <div className="mx-auto flex max-w-[1120px] flex-col gap-5 lg:flex-row lg:items-start lg:gap-7">
               {/* Controls come first in the DOM on narrow screens so they sit
                   above the sheet, and move to the right of it on wide ones. */}
-              <aside className="no-print order-1 w-full lg:order-2 lg:sticky lg:top-[4.75rem] lg:w-[230px] lg:shrink-0">
+              <aside className="no-print order-1 w-full lg:order-2 lg:sticky lg:top-6 lg:w-[240px] lg:shrink-0">
                 <SheetControls
                   pageSize={pageSize}
                   onPageSize={setPageSize}
                   onClear={reset}
+                  onPreview={() => setPreview((v) => !v)}
+                  onDownload={handleDownload}
+                  preview={preview}
+                  downloading={downloading}
+                  disabled={!invoice}
+                  saveState={saveState}
                 />
               </aside>
 
