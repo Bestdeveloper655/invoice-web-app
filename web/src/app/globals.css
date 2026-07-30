@@ -369,6 +369,43 @@ textarea.input {
   line-height: 1.5;
   resize: vertical;
 }
+
+/*
+ * Autofilled fields.
+ *
+ * When Chrome recognises a field as a name, address, email or phone it paints
+ * its own pale background using an internal rule that `background-color` cannot
+ * override — which is why only those fields turned white in dark mode while the
+ * line items and invoice number stayed dark.
+ *
+ * The workaround is to cover it: an inset box-shadow large enough to fill the
+ * control, plus `-webkit-text-fill-color`, since `color` is overridden too. The
+ * absurd transition duration stops Chrome re-applying its colour on focus —
+ * the property is technically still animating toward it, and never arrives.
+ */
+.input:-webkit-autofill,
+.input:-webkit-autofill:hover,
+.input:-webkit-autofill:active {
+  -webkit-box-shadow: 0 0 0 1000px var(--form-input-bg) inset;
+  box-shadow: 0 0 0 1000px var(--form-input-bg) inset;
+  -webkit-text-fill-color: var(--form-text);
+  caret-color: var(--form-text);
+  transition: background-color 100000s ease-in-out 0s;
+}
+
+/* Focus needs both shadows: the cover-up and the focus ring. Listing only the
+   ring here would let the pale background back through. */
+.input:-webkit-autofill:focus {
+  -webkit-box-shadow: 0 0 0 1000px var(--form-input-bg) inset, var(--form-focus-glow);
+  box-shadow: 0 0 0 1000px var(--form-input-bg) inset, var(--form-focus-glow);
+  -webkit-text-fill-color: var(--form-text);
+}
+
+/* Firefox spells it differently and honours ordinary properties. */
+.input:autofill {
+  background: var(--form-input-bg);
+  color: var(--form-text);
+}
 .input-label {
   display: block;
   margin-bottom: 0.375rem;
