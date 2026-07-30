@@ -86,8 +86,8 @@
 
   <table class="totals">
     <tr><td>Subtotal</td><td class="num">{{ fmt(t.subtotal_minor) }}</td></tr>
-    {% if t.discount_minor %}<tr><td>Discount</td><td class="num">-{{ fmt(t.discount_minor) }}</td></tr>{% endif %}
-    {% if t.tax_minor %}<tr><td>Tax</td><td class="num">{{ fmt(t.tax_minor) }}</td></tr>{% endif %}
+    {% if t.discount_minor %}<tr><td>Discount{% if inv.discount.type.value == 'percent' %} ({{ pct(inv.discount.value) }}%){% endif %}</td><td class="num">-{{ fmt(t.discount_minor) }}</td></tr>{% endif %}
+    {% if t.tax_minor %}<tr><td>Tax{% if inv.tax.type.value == 'percent' %} ({{ pct(inv.tax.value) }}%){% endif %}</td><td class="num">{{ fmt(t.tax_minor) }}</td></tr>{% endif %}
     {% if t.shipping_minor %}<tr><td>Shipping</td><td class="num">{{ fmt(t.shipping_minor) }}</td></tr>{% endif %}
     <tr class="grand"><td>Total</td><td class="num">{{ inv.currency }} {{ fmt(t.total_minor) }}</td></tr>
     {% if t.amount_paid_minor %}<tr><td>Amount paid</td><td class="num">-{{ fmt(t.amount_paid_minor) }}</td></tr>{% endif %}

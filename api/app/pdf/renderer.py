@@ -34,6 +34,11 @@ def _quantity(value: Decimal) -> str:
     return f"{trimmed:f}"
 
 
+def _percent(value: Decimal) -> str:
+    """Same trimming for a tax/discount rate: 17.0000 -> '17'."""
+    return _quantity(value)
+
+
 def _party_lines(party: Party) -> str:
     parts = [party.address, party.email, party.phone, party.tax_number]
     return "\n".join(p for p in parts if p)
@@ -45,6 +50,7 @@ def render_html(inv: Invoice) -> str:
         t=compute(inv),
         fmt=partial(format_amount, currency=inv.currency),
         qty=_quantity,
+        pct=_percent,
         lines=_party_lines,
     )
 

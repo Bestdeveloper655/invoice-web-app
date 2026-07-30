@@ -1,26 +1,86 @@
 @import "tailwindcss";
 
+/* Class-based dark mode: the theme toggle writes `.dark` onto <html>, so the
+   user's choice wins over the OS preference. */
+@custom-variant dark (&:where(.dark, .dark *));
+
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  /* App chrome — the surface the invoice sheet sits on. */
+  --app-bg: #f1f3f5;
+  --app-panel: #ffffff;
+  --app-border: #e2e5e9;
+  --app-text: #14171a;
+  --app-muted: #6b7280;
+  --app-accent: #14171a;
+  --app-accent-text: #ffffff;
+}
+
+.dark {
+  --app-bg: #0d0f12;
+  --app-panel: #16191d;
+  --app-border: #262a30;
+  --app-text: #e8eaed;
+  --app-muted: #8b929c;
+  --app-accent: #f5f6f7;
+  --app-accent-text: #14171a;
 }
 
 @theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
+  --color-app-bg: var(--app-bg);
+  --color-app-panel: var(--app-panel);
+  --color-app-border: var(--app-border);
+  --color-app-text: var(--app-text);
+  --color-app-muted: var(--app-muted);
+  --color-app-accent: var(--app-accent);
+  --color-app-accent-text: var(--app-accent-text);
   --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
 }
 
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  background: var(--app-bg);
+  color: var(--app-text);
+  font-family: var(--font-geist-sans), system-ui, sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* The invoice sheet never themes. It represents paper, and the PDF is always
+   white — a dark preview would stop matching the file the user downloads. */
+.invoice-sheet {
+  color-scheme: light;
+  background: #ffffff;
+  color: #1a1a1a;
+}
+
+/* Inline fields: invisible until you interact with them, so the document reads
+   as a document rather than a form. */
+.inline-field {
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 3px;
+  outline: none;
+  transition: background-color 120ms, border-color 120ms;
+  width: 100%;
+  font: inherit;
+  color: inherit;
+}
+.inline-field::placeholder {
+  color: #c3c8ce;
+}
+.inline-field:hover:not(:disabled) {
+  background: #f4f6f8;
+}
+.inline-field:focus {
+  background: #ffffff;
+  border-color: #1a1a1a;
+  box-shadow: 0 0 0 1px #1a1a1a;
+}
+.inline-field:disabled {
+  background: transparent;
+  cursor: default;
+}
+
+@media print {
+  .no-print {
+    display: none !important;
+  }
 }

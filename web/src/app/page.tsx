@@ -2,12 +2,12 @@
 
 import { useMemo, useState } from "react";
 
-import { InvoiceEditor } from "@/components/InvoiceEditor";
-import { InvoicePreview } from "@/components/InvoicePreview";
+import { InvoiceDocument } from "@/components/InvoiceDocument";
 import { ApiError, downloadPdf } from "@/lib/api";
 import { computeTotals } from "@/lib/invoice/totals";
 import type { PageSize } from "@/lib/invoice/types";
 import { useInvoice } from "@/lib/useInvoice";
+import { useTheme } from "@/lib/useTheme";
 
 export default function Home() {
   const {
@@ -21,10 +21,11 @@ export default function Home() {
     reset,
   } = useInvoice();
 
+  const { theme, toggle } = useTheme();
+  const [preview, setPreview] = useState(false);
   const [pageSize, setPageSize] = useState<PageSize>("A4");
   const [downloading, setDownloading] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [showPreview, setShowPreview] = useState(false);
 
   const totals = useMemo(
     () => (invoice ? computeTotals(invoice) : null),
@@ -51,60 +52,71 @@ export default function Home() {
   // The draft is restored in an effect, so the first paint has nothing yet.
   if (!invoice || !totals) {
     return (
-      <main className="flex min-h-screen items-center justify-center text-sm text-slate-400">
-        Loading editor…
+      <main className="flex min-h-screen items-center justify-center text-sm text-app-muted">
+        Loading…
       </main>
     );
   }
 
   return (
-    <div className="min-h-screen bg-slate-50">
-      <header className="sticky top-0 z-10 border-b border-slate-200 bg-white/90 backdrop-blur">
-        <div className="mx-auto flex max-w-[1600px] items-center gap-3 px-4 py-3">
-          <h1 className="text-base font-semibold tracking-tight text-slate-900">
-            Invoice Generator
-          </h1>
+    <div className="min-h-screen">
+      <header className="no-print sticky top-0 z-20 border-b border-app-border bg-app-panel/85 backdrop-blur">
+        <div className="mx-auto flex h-14 max-w-[1100px] items-center gap-3 px-4">
+          <span className="text-[15px] font-semibold tracking-tight">Invoice</span>
 
-          <span className="hidden text-xs text-slate-400 sm:inline">
+          <span className="hidden text-xs text-app-muted sm:inline">
             {saveState === "saving"
               ? "Saving…"
               : saveState === "saved"
-                ? "Saved to this browser"
+                ? "Saved"
                 : ""}
           </span>
 
           <div className="ml-auto flex items-center gap-2">
-            <button
-              type="button"
-              onClick={() => setShowPreview((v) => !v)}
-              className="rounded-md border border-slate-300 px-3 py-1.5 text-sm font-medium text-slate-700 lg:hidden"
+            <IconButton
+              label={theme === "dark" ? "Switch to light" : "Switch to dark"}
+              onClick={toggle}
             >
-              {showPreview ? "Edit" : "Preview"}
-            </button>
+              {theme === "dark" ? "☀" : "☾"}
+            </IconButton>
 
             <select
               value={pageSize}
               onChange={(e) => setPageSize(e.target.value as PageSize)}
-              className="rounded-md border border-slate-300 bg-white px-2 py-1.5 text-sm text-slate-700 focus:border-slate-900 focus:outline-none"
               aria-label="Page size"
+              className="h-8 rounded-md border border-app-border bg-app-panel px-2 text-xs text-app-text focus:border-app-accent focus:outline-none"
             >
               <option value="A4">A4</option>
-              <option value="Letter">US Letter</option>
+              <option value="Letter">Letter</option>
             </select>
 
             <button
               type="button"
               onClick={reset}
-              className="hidden rounded-md px-2 py-1.5 text-sm text-slate-500 hover:text-slate-900 sm:block"
+              className="hidden h-8 rounded-md px-2 text-xs text-app-muted transition hover:text-app-text sm:block"
             >
               Clear
             </button>
 
             <button
               type="button"
+              onClick={() => setPreview((v) => !v)}
+              aria-pressed={preview}
+              className={[
+                "h-8 rounded-md border px-3 text-xs font-medium transition",
+                preview
+                  ? "border-app-accent bg-app-accent text-app-accent-text"
+                  : "border-app-border text-app-text hover:border-app-muted",
+              ].join(" ")}
+            >
+              {preview ? "Edit" : "Preview"}
+            </button>
+
+            <button
+              type="button"
               onClick={handleDownload}
               disabled={downloading}
-              className="rounded-md bg-slate-900 px-4 py-1.5 text-sm font-semibold text-white transition hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-60"
+              className="h-8 rounded-md bg-app-accent px-3.5 text-xs font-semibold text-app-accent-text transition hover:opacity-90 disabled:opacity-50"
             >
               {downloading ? "Generating…" : "Download PDF"}
             </button>
@@ -112,33 +124,52 @@ export default function Home() {
         </div>
 
         {error && (
-          <div className="border-t border-red-200 bg-red-50 px-4 py-2 text-sm text-red-700">
+          <div className="border-t border-red-300/40 bg-red-500/10 px-4 py-2 text-xs text-red-500">
             {error}
           </div>
         )}
       </header>
 
-      <main className="mx-auto grid max-w-[1600px] gap-6 px-4 py-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
-        <div className={showPreview ? "hidden lg:block" : ""}>
-          <InvoiceEditor
-            invoice={invoice}
-            onUpdate={update}
-            onUpdateItem={updateItem}
-            onAddItem={addItem}
-            onRemoveItem={removeItem}
-            onMoveItem={moveItem}
-          />
-        </div>
+      <main className="px-4 py-8 sm:py-12">
+        <InvoiceDocument
+          invoice={invoice}
+          totals={totals}
+          editable={!preview}
+          onUpdate={update}
+          onUpdateItem={updateItem}
+          onAddItem={addItem}
+          onRemoveItem={removeItem}
+          onMoveItem={moveItem}
+        />
 
-        <div
-          className={[
-            showPreview ? "" : "hidden lg:block",
-            "lg:sticky lg:top-20 lg:max-h-[calc(100vh-6rem)] lg:overflow-auto",
-          ].join(" ")}
-        >
-          <InvoicePreview invoice={invoice} totals={totals} />
-        </div>
+        <p className="no-print mx-auto mt-5 max-w-[820px] text-center text-xs text-app-muted">
+          {preview
+            ? "This is exactly how the PDF will look."
+            : "Click any field to edit it."}
+        </p>
       </main>
     </div>
+  );
+}
+
+function IconButton({
+  children,
+  label,
+  onClick,
+}: {
+  children: React.ReactNode;
+  label: string;
+  onClick: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      aria-label={label}
+      title={label}
+      onClick={onClick}
+      className="flex h-8 w-8 items-center justify-center rounded-md border border-app-border text-sm text-app-text transition hover:border-app-muted"
+    >
+      {children}
+    </button>
   );
 }
