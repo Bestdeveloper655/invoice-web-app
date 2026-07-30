@@ -106,7 +106,7 @@ export default function Home() {
                 preview={preview}
                 downloading={downloading}
                 disabled={!invoice}
-                saveState={saveState}
+
               />
 
               {/* Two panels above `xl`: form left, live preview right. Below
@@ -117,6 +117,7 @@ export default function Home() {
                   <InvoiceForm
                     invoice={invoice}
                     totals={totals}
+                    saveState={saveState}
                     onUpdate={update}
                     onUpdateItem={updateItem}
                     onAddItem={addItem}

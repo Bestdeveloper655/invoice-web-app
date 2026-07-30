@@ -5,6 +5,7 @@ import { useRef } from "react";
 import { CURRENCIES } from "@/lib/invoice/currencies";
 import { formatAmount, lineAmount, toMajorString, toMinor } from "@/lib/invoice/money";
 import type { Adjustment, Invoice, LineItem, Party, Totals } from "@/lib/invoice/types";
+import type { SaveState } from "@/lib/useInvoice";
 
 const MAX_LOGO_BYTES = 2 * 1024 * 1024;
 
@@ -12,13 +13,14 @@ const MAX_LOGO_BYTES = 2 * 1024 * 1024;
  * The editing form.
  *
  * Kept deliberately separate from the preview: this is a form with visible,
- * boxed controls, while the preview stays a faithful rendering of the PDF.
- * Only the preview has to match the generated document — this side is free to
- * be laid out for typing speed instead.
+ * boxed controls on its own calm surface, while the preview stays a faithful
+ * rendering of the PDF. Only the preview has to match the generated document —
+ * this side is free to be laid out for typing speed instead.
  */
 export function InvoiceForm({
   invoice,
   totals,
+  saveState,
   onUpdate,
   onUpdateItem,
   onAddItem,
@@ -27,6 +29,7 @@ export function InvoiceForm({
 }: {
   invoice: Invoice;
   totals: Totals;
+  saveState: SaveState;
   onUpdate: (patch: Partial<Invoice>) => void;
   onUpdateItem: (id: string, patch: Partial<LineItem>) => void;
   onAddItem: () => void;
@@ -40,43 +43,58 @@ export function InvoiceForm({
     onUpdate({ [key]: { ...invoice[key], ...patch } } as Partial<Invoice>);
 
   return (
-    <div className="panel p-5 sm:p-6">
-      <header className="mb-7 flex flex-col gap-6 sm:flex-row sm:items-start sm:justify-between">
+    <div className="form-card p-5 sm:p-9">
+      <div className="mb-5 flex items-center justify-between">
+        <b className="text-[14.5px]">Your invoice</b>
+        <span className="saved-tick" aria-live="polite">
+          {saveState === "saving" ? "Saving…" : saveState === "saved" ? "Saved" : ""}
+        </span>
+      </div>
+
+      <header className="mb-7 flex flex-col gap-6 sm:flex-row sm:justify-between">
         <LogoField
           value={invoice.logo_data_uri}
           onChange={(logo_data_uri) => onUpdate({ logo_data_uri })}
         />
 
-        <div className="w-full sm:max-w-[260px]">
-          <h2 className="display mb-3 text-right text-3xl font-bold tracking-tight">INVOICE</h2>
-          <LabelledRow label="#" htmlFor="invoice-number">
-            <input
-              id="invoice-number"
-              className="input text-right"
-              value={invoice.number}
-              placeholder="INV-0001"
-              onChange={(e) => onUpdate({ number: e.target.value })}
-            />
-          </LabelledRow>
+        <div className="w-full sm:w-[280px]">
+          <div className="display text-right text-[32px] font-extrabold tracking-[0.04em]">
+            INVOICE
+          </div>
+          <div className="mt-3.5">
+            <MetaRow label="#" htmlFor="invoice-number">
+              <input
+                id="invoice-number"
+                className="input"
+                value={invoice.number}
+                placeholder="INV-0001"
+                onChange={(e) => onUpdate({ number: e.target.value })}
+              />
+            </MetaRow>
+          </div>
         </div>
       </header>
 
-      <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,260px)]">
-        <div className="space-y-5">
+      <div className="grid gap-7 lg:grid-cols-[1.15fr_0.85fr]">
+        <div>
           <PartyFields
             label="Who is this from?"
+            idPrefix="sender"
             party={invoice.sender}
             onChange={patchParty("sender")}
           />
-          <PartyFields
-            label="Bill to"
-            party={invoice.client}
-            onChange={patchParty("client")}
-          />
+          <div className="mt-5">
+            <PartyFields
+              label="Bill to"
+              idPrefix="client"
+              party={invoice.client}
+              onChange={patchParty("client")}
+            />
+          </div>
         </div>
 
-        <div className="space-y-3">
-          <LabelledRow label="Date" htmlFor="issue-date">
+        <div>
+          <MetaRow label="Date" htmlFor="issue-date">
             <input
               id="issue-date"
               type="date"
@@ -84,8 +102,8 @@ export function InvoiceForm({
               value={invoice.issue_date ?? ""}
               onChange={(e) => onUpdate({ issue_date: e.target.value || null })}
             />
-          </LabelledRow>
-          <LabelledRow label="Payment terms" htmlFor="payment-terms">
+          </MetaRow>
+          <MetaRow label="Payment terms" htmlFor="payment-terms">
             <input
               id="payment-terms"
               className="input"
@@ -93,8 +111,8 @@ export function InvoiceForm({
               value={invoice.payment_terms}
               onChange={(e) => onUpdate({ payment_terms: e.target.value })}
             />
-          </LabelledRow>
-          <LabelledRow label="Due date" htmlFor="due-date">
+          </MetaRow>
+          <MetaRow label="Due date" htmlFor="due-date">
             <input
               id="due-date"
               type="date"
@@ -102,8 +120,8 @@ export function InvoiceForm({
               value={invoice.due_date ?? ""}
               onChange={(e) => onUpdate({ due_date: e.target.value || null })}
             />
-          </LabelledRow>
-          <LabelledRow label="Currency" htmlFor="currency">
+          </MetaRow>
+          <MetaRow label="Currency" htmlFor="currency">
             <select
               id="currency"
               className="input"
@@ -116,24 +134,24 @@ export function InvoiceForm({
                 </option>
               ))}
             </select>
-          </LabelledRow>
+          </MetaRow>
         </div>
       </div>
 
-      <section className="mt-7">
-        <div className="table-head grid grid-cols-[1fr_4.5rem_6rem] items-center gap-2 rounded-t-lg px-3 py-2.5 text-[12px] font-semibold sm:grid-cols-[1fr_4.5rem_7rem_6rem_1.75rem]">
-          <span>Item</span>
-          <span className="text-right">Qty</span>
-          <span className="text-right">Rate</span>
-          <span className="hidden text-right sm:block">Amount</span>
-          <span className="hidden sm:block" />
-        </div>
+      <section className="mt-6">
+        <div className="items-wrap">
+          <div className="items-head grid grid-cols-[1fr_3.5rem_5rem_5rem] gap-2.5 px-3.5 py-2.5 text-[12px] font-semibold sm:grid-cols-[1fr_5rem_6.875rem_6.875rem]">
+            <span>Item</span>
+            <span className="text-right">Qty</span>
+            <span className="text-right">Rate</span>
+            <span className="text-right">Amount</span>
+          </div>
 
-        <div className="rounded-b-lg border border-t-0 border-border">
           {invoice.items.map((item, index) => (
             <div
               key={item.id}
-              className="group grid grid-cols-[1fr_4.5rem_6rem] items-center gap-2 border-b border-border p-2 last:border-b-0 sm:grid-cols-[1fr_4.5rem_7rem_6rem_1.75rem]"
+              className="group grid grid-cols-[1fr_3.5rem_5rem_5rem] items-center gap-2.5 px-3.5 py-2.5 sm:grid-cols-[1fr_5rem_6.875rem_6.875rem]"
+              style={{ borderTop: "1px solid var(--form-panel-border)" }}
             >
               <input
                 className="input"
@@ -143,43 +161,45 @@ export function InvoiceForm({
               />
               <input
                 inputMode="decimal"
+                aria-label="Quantity"
                 className="input text-right tabular-nums"
                 value={item.quantity}
                 onChange={(e) => onUpdateItem(item.id, { quantity: e.target.value })}
               />
               <MoneyField
+                label="Rate"
                 minor={item.rate_minor}
                 currency={currency}
                 onChange={(rate_minor) => onUpdateItem(item.id, { rate_minor })}
               />
-              <span className="col-span-3 text-right text-sm tabular-nums text-text-muted sm:col-span-1">
-                <span className="sm:hidden">Amount: </span>
-                {money(lineAmount(item.quantity, item.rate_minor))}
-              </span>
-              <div className="hidden flex-col sm:flex">
-                <MiniButton
-                  label="Move up"
-                  disabled={index === 0}
-                  onClick={() => onMoveItem(item.id, -1)}
+              <div className="flex items-center justify-end gap-1.5">
+                <span className="text-[13.5px] tabular-nums">
+                  {money(lineAmount(item.quantity, item.rate_minor))}
+                </span>
+                <div className="flex flex-col opacity-0 transition group-hover:opacity-100 group-focus-within:opacity-100">
+                  <RowButton
+                    label="Move up"
+                    disabled={index === 0}
+                    onClick={() => onMoveItem(item.id, -1)}
+                  >
+                    ↑
+                  </RowButton>
+                  <RowButton
+                    label="Move down"
+                    disabled={index === invoice.items.length - 1}
+                    onClick={() => onMoveItem(item.id, 1)}
+                  >
+                    ↓
+                  </RowButton>
+                </div>
+                <RowButton
+                  label="Remove line"
+                  onClick={() => onRemoveItem(item.id)}
+                  className="opacity-0 transition group-hover:opacity-100 group-focus-within:opacity-100"
                 >
-                  ↑
-                </MiniButton>
-                <MiniButton
-                  label="Move down"
-                  disabled={index === invoice.items.length - 1}
-                  onClick={() => onMoveItem(item.id, 1)}
-                >
-                  ↓
-                </MiniButton>
+                  ×
+                </RowButton>
               </div>
-              <button
-                type="button"
-                onClick={() => onRemoveItem(item.id)}
-                aria-label="Remove line"
-                className="col-start-3 justify-self-end text-xs text-text-faint hover:text-danger sm:hidden"
-              >
-                Remove
-              </button>
             </div>
           ))}
         </div>
@@ -187,27 +207,25 @@ export function InvoiceForm({
         <button
           type="button"
           onClick={onAddItem}
-          className="mt-2 w-full rounded-lg border border-dashed border-border-strong py-2 text-[13px] font-medium text-text-muted transition hover:border-accent hover:text-accent"
+          className="dashed-btn mt-3 w-full py-2.5 text-[13.5px]"
         >
           + Line item
         </button>
       </section>
 
-      <div className="mt-7 grid gap-7 lg:grid-cols-2">
-        <div className="space-y-4">
-          <div>
-            <label className="input-label" htmlFor="notes">
-              Notes
-            </label>
-            <textarea
-              id="notes"
-              className="input"
-              placeholder="Any relevant information not already covered"
-              value={invoice.notes}
-              onChange={(e) => onUpdate({ notes: e.target.value })}
-            />
-          </div>
-          <div>
+      <div className="mt-6 grid gap-7 lg:grid-cols-[1.15fr_0.85fr]">
+        <div>
+          <label className="input-label" htmlFor="notes">
+            Notes
+          </label>
+          <textarea
+            id="notes"
+            className="input"
+            placeholder="Any relevant information not already covered"
+            value={invoice.notes}
+            onChange={(e) => onUpdate({ notes: e.target.value })}
+          />
+          <div className="mt-4">
             <label className="input-label" htmlFor="terms">
               Terms
             </label>
@@ -221,8 +239,8 @@ export function InvoiceForm({
           </div>
         </div>
 
-        <dl className="space-y-2.5 text-sm">
-          <SummaryRow label="Subtotal" value={money(totals.subtotal_minor)} />
+        <dl className="totals-card px-4 py-4 text-[13.5px]">
+          <TotalRow label="Subtotal" value={money(totals.subtotal_minor)} />
 
           <AdjustmentField
             label="Discount"
@@ -239,38 +257,45 @@ export function InvoiceForm({
             onChange={(tax) => onUpdate({ tax })}
           />
 
-          <div className="flex items-center justify-between gap-3">
-            <dt className="text-text-muted">Shipping</dt>
-            <dd className="w-[7.5rem]">
+          <div className="flex items-center justify-between gap-3 py-1.5">
+            <dt style={{ color: "var(--form-label)" }}>Shipping</dt>
+            <dd className="w-[6.25rem]">
               <MoneyField
+                label="Shipping"
                 minor={invoice.shipping_minor}
                 currency={currency}
                 onChange={(shipping_minor) => onUpdate({ shipping_minor })}
+                compact
               />
             </dd>
           </div>
 
-          <div className="flex items-center justify-between border-t border-border pt-3 font-semibold">
+          <div className="flex items-center justify-between gap-3 py-1.5">
+            <dt style={{ color: "var(--form-label)" }}>Amount paid</dt>
+            <dd className="w-[6.25rem]">
+              <MoneyField
+                label="Amount paid"
+                minor={invoice.amount_paid_minor}
+                currency={currency}
+                onChange={(amount_paid_minor) => onUpdate({ amount_paid_minor })}
+                compact
+              />
+            </dd>
+          </div>
+
+          <div
+            className="mt-2 flex items-center justify-between pt-3 text-[15px] font-bold"
+            style={{ borderTop: "1px solid var(--form-border)" }}
+          >
             <dt>Total</dt>
             <dd className="tabular-nums">
               {currency} {money(totals.total_minor)}
             </dd>
           </div>
 
-          <div className="flex items-center justify-between gap-3">
-            <dt className="text-text-muted">Amount paid</dt>
-            <dd className="w-[7.5rem]">
-              <MoneyField
-                minor={invoice.amount_paid_minor}
-                currency={currency}
-                onChange={(amount_paid_minor) => onUpdate({ amount_paid_minor })}
-              />
-            </dd>
-          </div>
-
-          <div className="flex items-center justify-between border-t-2 border-text pt-3 text-base font-bold">
+          <div className="flex items-center justify-between pt-2 text-[15px] font-bold">
             <dt>Balance due</dt>
-            <dd className="tabular-nums">
+            <dd className="grand-total tabular-nums">
               {currency} {money(totals.balance_due_minor)}
             </dd>
           </div>
@@ -283,11 +308,10 @@ export function InvoiceForm({
 /**
  * A label to the left of its control.
  *
- * `htmlFor` is not optional here: without it a screen reader reads these
- * selects and date inputs as unlabelled, and the visible text beside them means
- * nothing to it.
+ * `htmlFor` is not optional: without it a screen reader reads these selects and
+ * date inputs as unlabelled, and the visible text beside them means nothing.
  */
-function LabelledRow({
+function MetaRow({
   label,
   htmlFor,
   children,
@@ -297,83 +321,93 @@ function LabelledRow({
   children: React.ReactNode;
 }) {
   return (
-    <div className="flex items-center gap-3">
-      <label
-        htmlFor={htmlFor}
-        className="w-[6.5rem] shrink-0 text-[13px] text-text-muted"
-      >
+    <div className="mb-2.5 grid grid-cols-[6.875rem_1fr] items-center gap-2.5">
+      <label htmlFor={htmlFor} className="text-[12.5px]" style={{ color: "var(--form-label)" }}>
         {label}
       </label>
-      <div className="min-w-0 flex-1">{children}</div>
+      <div className="min-w-0">{children}</div>
     </div>
   );
 }
 
 function PartyFields({
   label,
+  idPrefix,
   party,
   onChange,
 }: {
   label: string;
+  idPrefix: string;
   party: Party;
   onChange: (patch: Partial<Party>) => void;
 }) {
   return (
     <fieldset>
       <legend className="input-label">{label}</legend>
-      <div className="space-y-2">
-        <input
-          className="input"
-          placeholder="Name"
-          value={party.name}
-          onChange={(e) => onChange({ name: e.target.value })}
-        />
+      <input
+        className="input"
+        aria-label={`${label} name`}
+        placeholder="Name"
+        value={party.name}
+        onChange={(e) => onChange({ name: e.target.value })}
+      />
+      <div className="mt-2.5">
         <textarea
-          className="input min-h-[3.25rem]"
+          className="input"
+          aria-label={`${label} address`}
           placeholder="Address"
           value={party.address}
           onChange={(e) => onChange({ address: e.target.value })}
         />
-        <div className="grid gap-2 sm:grid-cols-3">
-          <input
-            className="input"
-            type="email"
-            placeholder="Email"
-            value={party.email}
-            onChange={(e) => onChange({ email: e.target.value })}
-          />
-          <input
-            className="input"
-            placeholder="Phone"
-            value={party.phone}
-            onChange={(e) => onChange({ phone: e.target.value })}
-          />
-          <input
-            className="input"
-            placeholder="Tax / NTN"
-            value={party.tax_number}
-            onChange={(e) => onChange({ tax_number: e.target.value })}
-          />
-        </div>
+      </div>
+      <div className="mt-2.5 grid gap-2.5 sm:grid-cols-3">
+        <input
+          className="input"
+          type="email"
+          id={`${idPrefix}-email`}
+          aria-label={`${label} email`}
+          placeholder="Email"
+          value={party.email}
+          onChange={(e) => onChange({ email: e.target.value })}
+        />
+        <input
+          className="input"
+          aria-label={`${label} phone`}
+          placeholder="Phone"
+          value={party.phone}
+          onChange={(e) => onChange({ phone: e.target.value })}
+        />
+        <input
+          className="input"
+          aria-label={`${label} tax number`}
+          placeholder="Tax / NTN"
+          value={party.tax_number}
+          onChange={(e) => onChange({ tax_number: e.target.value })}
+        />
       </div>
     </fieldset>
   );
 }
 
-/** Shows major units, stores minor units. See InlineMoney for the same trick. */
+/** Shows major units, stores minor units. */
 function MoneyField({
+  label,
   minor,
   currency,
   onChange,
+  compact = false,
 }: {
+  label: string;
   minor: number;
   currency: string;
   onChange: (minor: number) => void;
+  compact?: boolean;
 }) {
   return (
     <input
       inputMode="decimal"
-      className="input text-right tabular-nums"
+      aria-label={label}
+      className={`input text-right tabular-nums ${compact ? "h-[2rem] px-2.5" : ""}`}
       placeholder="0"
       value={minor === 0 ? "" : toMajorString(minor, currency)}
       onChange={(e) => onChange(toMinor(e.target.value, currency))}
@@ -401,48 +435,53 @@ function AdjustmentField({
   onChange: (a: Adjustment) => void;
 }) {
   return (
-    <div className="flex items-center justify-between gap-3">
-      <dt className="flex items-center gap-2 text-text-muted">
+    <div className="flex items-center justify-between gap-3 py-1.5">
+      <dt className="flex items-center" style={{ color: "var(--form-label)" }}>
         <span>{label}</span>
-        <div className="flex overflow-hidden rounded-md border border-border-strong text-[11px]">
+        <span className="seg ml-2.5" role="group" aria-label={`${label} mode`}>
           {MODES.map((mode) => (
             <button
               key={mode.value}
               type="button"
+              aria-pressed={adjustment.type === mode.value}
               onClick={() => onChange({ type: mode.value, value: "0" })}
-              className={
-                adjustment.type === mode.value
-                  ? "bg-accent px-1.5 py-0.5 font-medium text-accent-text"
-                  : "px-1.5 py-0.5 text-text-muted hover:bg-surface-2"
-              }
             >
               {mode.label}
             </button>
           ))}
-        </div>
+        </span>
       </dt>
-      <dd className="w-[7.5rem]">
+      <dd className="w-[6.25rem]">
         {adjustment.type === "percent" ? (
           <div className="relative">
             <input
               inputMode="decimal"
-              className="input pr-7 text-right tabular-nums"
+              aria-label={`${label} percentage`}
+              className="input h-[2rem] pl-2.5 pr-6 text-right tabular-nums"
               placeholder="0"
               value={adjustment.value === "0" ? "" : adjustment.value}
               onChange={(e) => onChange({ type: "percent", value: e.target.value })}
             />
-            <span className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 text-xs text-text-faint">
+            <span
+              className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 text-[11px]"
+              style={{ color: "var(--form-placeholder)" }}
+            >
               %
             </span>
           </div>
         ) : adjustment.type === "flat" ? (
           <MoneyField
+            label={`${label} amount`}
             minor={Number(adjustment.value) || 0}
             currency={currency}
             onChange={(m) => onChange({ type: "flat", value: String(m) })}
+            compact
           />
         ) : (
-          <span className="block py-2 text-right tabular-nums text-text-faint">
+          <span
+            className="block text-right font-semibold tabular-nums"
+            style={{ color: "var(--form-placeholder)" }}
+          >
             {formatAmount(amountMinor, currency)}
           </span>
         )}
@@ -451,25 +490,27 @@ function AdjustmentField({
   );
 }
 
-function SummaryRow({ label, value }: { label: string; value: string }) {
+function TotalRow({ label, value }: { label: string; value: string }) {
   return (
-    <div className="flex items-center justify-between">
-      <dt className="text-text-muted">{label}</dt>
-      <dd className="tabular-nums">{value}</dd>
+    <div className="flex items-center justify-between py-1.5">
+      <dt style={{ color: "var(--form-label)" }}>{label}</dt>
+      <dd className="font-semibold tabular-nums">{value}</dd>
     </div>
   );
 }
 
-function MiniButton({
+function RowButton({
   children,
   label,
   onClick,
   disabled,
+  className = "",
 }: {
   children: React.ReactNode;
   label: string;
   onClick: () => void;
   disabled?: boolean;
+  className?: string;
 }) {
   return (
     <button
@@ -478,7 +519,8 @@ function MiniButton({
       title={label}
       disabled={disabled}
       onClick={onClick}
-      className="h-4 text-[10px] leading-none text-text-faint transition hover:text-text disabled:opacity-25"
+      className={`h-4 text-[10px] leading-none transition disabled:opacity-25 ${className}`}
+      style={{ color: "var(--form-label)" }}
     >
       {children}
     </button>
@@ -502,7 +544,8 @@ function LogoField({
           <img
             src={value}
             alt="Invoice logo"
-            className="max-h-[86px] max-w-[180px] rounded-lg border border-border object-contain p-2"
+            className="h-[86px] w-[180px] rounded-[10px] object-contain p-2"
+            style={{ border: "1px solid var(--form-border)" }}
           />
           <button
             type="button"
@@ -511,7 +554,8 @@ function LogoField({
               if (input.current) input.current.value = "";
             }}
             aria-label="Remove logo"
-            className="absolute -right-2 -top-2 flex h-5 w-5 items-center justify-center rounded-full bg-text text-[11px] text-bg"
+            className="absolute -right-2 -top-2 grid h-5 w-5 place-items-center rounded-full text-[11px]"
+            style={{ background: "var(--form-focus)", color: "#fff" }}
           >
             ×
           </button>
@@ -520,7 +564,7 @@ function LogoField({
         <button
           type="button"
           onClick={() => input.current?.click()}
-          className="flex h-[86px] w-[180px] items-center justify-center rounded-lg border border-dashed border-border-strong text-[13px] text-text-muted transition hover:border-accent hover:text-accent"
+          className="dashed-btn h-[86px] w-[180px] text-[13px]"
         >
           + Add your logo
         </button>

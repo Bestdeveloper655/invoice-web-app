@@ -1,7 +1,6 @@
 "use client";
 
 import type { PageSize } from "@/lib/invoice/types";
-import type { SaveState } from "@/lib/useInvoice";
 
 /**
  * Controls for the whole document, above the form and preview.
@@ -20,7 +19,6 @@ export function SheetControls({
   preview,
   downloading,
   disabled,
-  saveState,
 }: {
   pageSize: PageSize;
   onPageSize: (size: PageSize) => void;
@@ -30,17 +28,9 @@ export function SheetControls({
   preview: boolean;
   downloading: boolean;
   disabled: boolean;
-  saveState: SaveState;
 }) {
   return (
     <div className="panel flex flex-wrap items-center gap-x-4 gap-y-3 px-4 py-3">
-      <div className="flex items-baseline gap-2.5">
-        <span className="text-[13px] font-medium text-text">Your invoice</span>
-        <span className="saved-tick" aria-live="polite">
-          {saveState === "saving" ? "Saving…" : saveState === "saved" ? "Saved" : ""}
-        </span>
-      </div>
-
       <div className="ml-auto flex flex-wrap items-center gap-2">
         <label className="flex items-center gap-2 text-[12px] text-text-muted">
           <span className="hidden sm:inline">Paper</span>
