@@ -254,14 +254,25 @@ body {
  * element at z-index 1 rather than another pseudo-element on .neon, whose two
  * pseudo slots are already spoken for by the aurora and the grain.
  */
-.band-bottom-fade {
+.band-bottom-fade,
+.band-top-fade {
   position: absolute;
   inset-inline: 0;
-  bottom: 0;
-  height: 190px;
   z-index: 1;
   pointer-events: none;
+  height: var(--fade-height, 190px);
+}
+
+.band-bottom-fade {
+  bottom: 0;
   background: linear-gradient(to bottom, transparent 0%, var(--bg) 90%);
+}
+
+/* Mirror of the above, for a band that follows the page rather than preceding
+   it — the footer. */
+.band-top-fade {
+  top: 0;
+  background: linear-gradient(to top, transparent 0%, var(--bg) 90%);
 }
 
 .neon-display {

@@ -139,8 +139,15 @@ export default function Home() {
         </div>
       </section>
 
-      <footer className="neon border-t border-white/10 py-10">
-        <div className="mx-auto flex max-w-[1180px] flex-wrap items-center gap-x-7 gap-y-3 px-5 text-[12.5px]">
+      {/* No top border: a hard rule would reinstate exactly the seam the fade
+          exists to remove. The padding keeps the footer's light-on-dark text
+          clear of the fade, which resolves to near-white in the light theme. */}
+      <footer
+        className="neon pb-12 pt-44"
+        style={{ ["--fade-height" as string]: "150px" }}
+      >
+        <div aria-hidden className="band-top-fade" />
+        <div className="relative z-10 mx-auto flex max-w-[1180px] flex-wrap items-center gap-x-7 gap-y-3 px-5 text-[12.5px]">
           <Logo compact />
           <span className="text-[color:var(--neon-ink-faint)]">
             © {new Date().getFullYear()} AI Invoice Generator
