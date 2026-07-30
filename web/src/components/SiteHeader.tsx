@@ -4,52 +4,48 @@ import Link from "next/link";
 
 import { useTheme } from "@/lib/useTheme";
 
-/**
- * Top navigation.
- *
- * Sits inside the neon band, so it carries the band's own light-on-dark
- * tokens rather than the themed app palette.
- */
 export function SiteHeader() {
   const { theme, toggle } = useTheme();
 
   return (
     <header className="relative z-10">
-      <div className="mx-auto flex h-[60px] max-w-[1180px] items-center gap-8 px-5">
+      <div className="mx-auto flex h-[68px] max-w-[1500px] items-center gap-8 px-5 sm:px-8">
         <Logo />
 
         <nav className="hidden items-center gap-7 md:flex">
-          <Link href="/history" className="neon-link">
+          <Link
+            href="/history"
+            className="text-[14.5px] font-medium text-text-muted transition hover:text-text"
+          >
             History
           </Link>
-          <Link href="/help" className="neon-link">
+          <Link
+            href="/help"
+            className="text-[14.5px] font-medium text-text-muted transition hover:text-text"
+          >
             Help
           </Link>
         </nav>
 
-        <div className="ml-auto flex items-center gap-2.5">
+        <div className="ml-auto flex items-center gap-3.5">
           <button
             type="button"
             onClick={toggle}
             aria-label={
               theme === "dark" ? "Switch to light theme" : "Switch to dark theme"
             }
-            title={theme === "dark" ? "Light theme" : "Dark theme"}
-            className="neon-outline flex h-[34px] w-[34px] items-center justify-center rounded-full text-sm"
+            className="grid h-10 w-10 place-items-center rounded-full border border-border-strong bg-surface-2 text-[17px] backdrop-blur-md transition hover:rotate-[20deg]"
           >
-            {theme === "dark" ? "☀" : "☾"}
+            {theme === "dark" ? "☀️" : "🌙"}
           </button>
 
           <Link
             href="/login"
-            className="neon-link hidden px-2 py-1.5 sm:inline-block"
+            className="hidden text-[14.5px] font-medium text-text-muted transition hover:text-text sm:inline"
           >
             Sign in
           </Link>
-          <Link
-            href="/signup"
-            className="neon-cta inline-flex h-[34px] items-center rounded-full px-4 text-[13px] font-semibold"
-          >
+          <Link href="/signup" className="btn btn-neon h-[38px] px-5 text-[14px]">
             Sign up
           </Link>
         </div>
@@ -60,23 +56,19 @@ export function SiteHeader() {
 
 export function Logo({ compact = false }: { compact?: boolean }) {
   return (
-    <Link href="/" className="flex shrink-0 items-center gap-2.5">
-      {/* The mark is the same aurora as the hero, shrunk into a rounded
-          square — so the brand and the background are visibly one idea. */}
+    <Link href="/" className="flex shrink-0 items-center gap-3">
       <span
         aria-hidden
-        className="relative flex h-[30px] w-[30px] items-center justify-center overflow-hidden rounded-[9px]"
+        className="grid h-[34px] w-[34px] place-items-center rounded-[9px] text-[12px] font-extrabold text-white"
         style={{
-          background:
-            "radial-gradient(70% 70% at 30% 25%, #7b2ff7 0%, transparent 70%)," +
-            "radial-gradient(75% 75% at 78% 40%, #ff2e9f 0%, transparent 72%)," +
-            "radial-gradient(80% 80% at 55% 92%, #21d4fd 0%, transparent 70%), #140b2e",
+          background: "var(--btn-grad)",
+          boxShadow: "0 0 18px rgba(255,47,179,.45)",
         }}
       >
-        <span className="text-[13px] font-semibold text-white/95">AI</span>
+        AI
       </span>
       {!compact && (
-        <span className="text-[15px] font-medium tracking-[-0.01em] text-[color:var(--neon-ink)]">
+        <span className="text-[17px] font-bold tracking-[-0.01em]">
           Invoice Generator
         </span>
       )}

@@ -10,13 +10,13 @@ export default function HistoryPage() {
       title="History"
       lead="Every invoice you create, saved to your account and ready to reopen, edit, or download again."
     >
-      <div className="rounded-xl border border-border bg-surface p-10 text-center">
+      <div className="panel mx-auto max-w-[560px] p-10 text-center">
         <p className="text-[14px] text-text-muted">
           History needs an account. Sign up and your invoices will appear here.
         </p>
         <Link
           href="/signup"
-          className="btn btn-primary mt-5 inline-flex rounded-full px-5"
+          className="btn btn-neon mt-5 inline-flex"
         >
           Create a free account
         </Link>

@@ -40,7 +40,7 @@ export function InvoiceForm({
     onUpdate({ [key]: { ...invoice[key], ...patch } } as Partial<Invoice>);
 
   return (
-    <div className="rounded-xl border border-border bg-surface p-5 sm:p-6">
+    <div className="panel p-5 sm:p-6">
       <header className="mb-7 flex flex-col gap-6 sm:flex-row sm:items-start sm:justify-between">
         <LogoField
           value={invoice.logo_data_uri}
@@ -48,7 +48,7 @@ export function InvoiceForm({
         />
 
         <div className="w-full sm:max-w-[260px]">
-          <h2 className="mb-3 text-right text-3xl font-bold tracking-tight">INVOICE</h2>
+          <h2 className="display mb-3 text-right text-3xl font-bold tracking-tight">INVOICE</h2>
           <LabelledRow label="#" htmlFor="invoice-number">
             <input
               id="invoice-number"

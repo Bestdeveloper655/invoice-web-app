@@ -2,6 +2,7 @@
 
 import { useMemo, useRef, useState } from "react";
 
+import { Aurora } from "@/components/Aurora";
 import { Hero } from "@/components/Hero";
 import { InvoiceDocument } from "@/components/InvoiceDocument";
 import { InvoiceForm } from "@/components/InvoiceForm";
@@ -28,21 +29,17 @@ export default function Home() {
   const [pageSize, setPageSize] = useState<PageSize>("A4");
   const [downloading, setDownloading] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const sheetRef = useRef<HTMLDivElement>(null);
+  const workspaceRef = useRef<HTMLElement>(null);
 
   const totals = useMemo(
     () => (invoice ? computeTotals(invoice) : null),
     [invoice],
   );
 
-  function scrollToSheet() {
-    sheetRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
-  }
-
   /** Preview from the hero: switch mode, then bring the sheet into view. */
   function previewFromHero() {
     setPreview(true);
-    scrollToSheet();
+    workspaceRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
   }
 
   async function handleDownload() {
@@ -63,38 +60,38 @@ export default function Home() {
   }
 
   return (
-    <div className="min-h-screen">
-      {/* The neon band is fixed dark in both themes — the aurora only reads on
-          a dark base. The page below follows the theme toggle. */}
-      <div className="neon neon-drift">
+    <>
+      <Aurora />
+
+      <div className="page min-h-screen">
         <SiteHeader />
+
         <Hero
           onPreview={previewFromHero}
           onDownload={handleDownload}
           downloading={downloading}
           disabled={!invoice}
         />
-        {/* Dissolves the aurora into the page colour before the band ends, so
-            there is no edge where the two meet. */}
-        <div aria-hidden className="band-bottom-fade" />
-      </div>
 
-      <section id="invoice" ref={sheetRef} className="scroll-mt-4">
-        {error && (
-          <div
-            role="alert"
-            className="border-b px-5 py-2.5 text-center text-[13px]"
-            style={{
-              background: "var(--danger-soft)",
-              borderColor: "var(--danger)",
-              color: "var(--danger)",
-            }}
-          >
-            {error}
-          </div>
-        )}
+        <section
+          id="invoice"
+          ref={workspaceRef}
+          className="scroll-mt-4 px-4 pb-24 sm:px-6"
+        >
+          {error && (
+            <div
+              role="alert"
+              className="mx-auto mb-5 max-w-[1500px] rounded-xl border px-4 py-2.5 text-center text-[13px]"
+              style={{
+                background: "var(--danger-soft)",
+                borderColor: "var(--danger)",
+                color: "var(--danger)",
+              }}
+            >
+              {error}
+            </div>
+          )}
 
-        <div className="px-4 pb-24 pt-10">
           {!invoice || !totals ? (
             <p className="py-20 text-center text-sm text-text-muted">Loading…</p>
           ) : (
@@ -112,8 +109,8 @@ export default function Home() {
               />
 
               {/* Two panels above `xl`: form left, live preview right. Below
-                  that there is not enough width for both, so the Preview
-                  button swaps between them instead. */}
+                  that there is not enough width for both, so the Preview button
+                  swaps between them instead. */}
               <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_minmax(0,760px)] xl:items-start">
                 <div className={preview ? "hidden xl:block" : ""}>
                   <InvoiceForm
@@ -128,12 +125,14 @@ export default function Home() {
                 </div>
 
                 <div
-                  className={[
-                    preview ? "" : "hidden xl:block",
-                    "xl:sticky xl:top-6",
-                  ].join(" ")}
+                  className={[preview ? "" : "hidden xl:block", "xl:sticky xl:top-6"].join(
+                    " ",
+                  )}
                 >
-                  <div className="rounded-xl" style={{ boxShadow: "var(--shadow-sheet)" }}>
+                  <div
+                    className="overflow-hidden rounded-[18px]"
+                    style={{ boxShadow: "var(--shadow-card)" }}
+                  >
                     <InvoiceDocument invoice={invoice} totals={totals} />
                   </div>
                   <p className="no-print mt-3 text-center text-xs text-text-faint">
@@ -143,30 +142,26 @@ export default function Home() {
               </div>
             </div>
           )}
-        </div>
-      </section>
+        </section>
 
-      {/* No top border: a hard rule would reinstate exactly the seam the fade
-          exists to remove. The padding keeps the footer's light-on-dark text
-          clear of the fade, which resolves to near-white in the light theme. */}
-      <footer
-        className="neon pb-12 pt-44"
-        style={{ ["--fade-height" as string]: "150px" }}
-      >
-        <div aria-hidden className="band-top-fade" />
-        <div className="relative z-10 mx-auto flex max-w-[1180px] flex-wrap items-center gap-x-7 gap-y-3 px-5 text-[12.5px]">
-          <Logo compact />
-          <span className="text-[color:var(--neon-ink-faint)]">
-            © {new Date().getFullYear()} AI Invoice Generator
-          </span>
-          <a href="/help" className="neon-link ml-auto">
-            Help
-          </a>
-          <a href="/history" className="neon-link">
-            History
-          </a>
-        </div>
-      </footer>
-    </div>
+        <footer className="px-5 pb-12 sm:px-8">
+          <div className="panel mx-auto flex max-w-[1500px] flex-wrap items-center gap-x-7 gap-y-3 px-5 py-5 text-[12.5px]">
+            <Logo compact />
+            <span className="text-text-faint">
+              © {new Date().getFullYear()} AI Invoice Generator
+            </span>
+            <a
+              href="/help"
+              className="ml-auto text-text-muted transition hover:text-text"
+            >
+              Help
+            </a>
+            <a href="/history" className="text-text-muted transition hover:text-text">
+              History
+            </a>
+          </div>
+        </footer>
+      </div>
+    </>
   );
 }

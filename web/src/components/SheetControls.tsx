@@ -33,10 +33,10 @@ export function SheetControls({
   saveState: SaveState;
 }) {
   return (
-    <div className="flex flex-wrap items-center gap-x-4 gap-y-3 rounded-xl border border-border bg-surface px-4 py-3">
+    <div className="panel flex flex-wrap items-center gap-x-4 gap-y-3 px-4 py-3">
       <div className="flex items-baseline gap-2.5">
         <span className="text-[13px] font-medium text-text">Your invoice</span>
-        <span className="text-[11.5px] text-text-faint" aria-live="polite">
+        <span className="saved-tick" aria-live="polite">
           {saveState === "saving" ? "Saving…" : saveState === "saved" ? "Saved" : ""}
         </span>
       </div>
@@ -48,14 +48,14 @@ export function SheetControls({
             value={pageSize}
             onChange={(e) => onPageSize(e.target.value as PageSize)}
             aria-label="Paper size"
-            className="h-[2.125rem] rounded-[7px] border border-border-strong bg-surface px-2 text-[13px] text-text focus:border-accent focus:outline-none"
+            className="input h-[2.25rem] w-auto px-2 py-0 text-[13px]"
           >
             <option value="A4">A4</option>
             <option value="Letter">US Letter</option>
           </select>
         </label>
 
-        <button type="button" onClick={onClear} className="btn btn-ghost">
+        <button type="button" onClick={onClear} className="btn btn-quiet">
           Clear
         </button>
 
@@ -64,7 +64,7 @@ export function SheetControls({
           type="button"
           onClick={onPreview}
           aria-pressed={preview}
-          className="btn btn-outline xl:hidden"
+          className="btn btn-ghost xl:hidden"
         >
           {preview ? "Edit" : "Preview"}
         </button>
@@ -73,7 +73,7 @@ export function SheetControls({
           type="button"
           onClick={onDownload}
           disabled={downloading || disabled}
-          className="btn neon-cta rounded-full font-semibold"
+          className="btn btn-neon"
         >
           {downloading ? "Generating…" : "Download PDF"}
         </button>

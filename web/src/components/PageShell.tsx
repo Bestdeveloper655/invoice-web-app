@@ -1,8 +1,9 @@
 import type { ReactNode } from "react";
 
+import { Aurora } from "./Aurora";
 import { SiteHeader } from "./SiteHeader";
 
-/** Shared frame for the secondary pages, so they carry the same neon band. */
+/** Shared frame for the secondary pages, so they share the page backdrop. */
 export function PageShell({
   title,
   lead,
@@ -13,23 +14,24 @@ export function PageShell({
   children?: ReactNode;
 }) {
   return (
-    <div className="min-h-screen">
-      <div className="neon">
+    <>
+      <Aurora />
+      <div className="page min-h-screen">
         <SiteHeader />
-        <div className="relative z-10 mx-auto max-w-[1180px] px-5 pb-20 pt-12">
-          <h1 className="neon-display text-[30px] text-[color:var(--neon-ink)] sm:text-[40px]">
+        <div className="mx-auto max-w-[1500px] px-6 pb-12 pt-16 text-center sm:px-8">
+          <h1 className="display display-gradient text-[clamp(30px,5vw,52px)]">
             {title}
           </h1>
           {lead && (
-            <p className="mt-5 max-w-[520px] text-[14.5px] leading-relaxed text-[color:var(--neon-ink-soft)]">
+            <p className="mx-auto mt-6 max-w-[540px] text-[15px] leading-relaxed text-text-muted">
               {lead}
             </p>
           )}
         </div>
+        {children && (
+          <main className="mx-auto max-w-[1500px] px-6 pb-24 sm:px-8">{children}</main>
+        )}
       </div>
-      {children && (
-        <main className="mx-auto max-w-[1180px] px-5 py-14">{children}</main>
-      )}
-    </div>
+    </>
   );
 }

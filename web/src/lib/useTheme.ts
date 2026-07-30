@@ -40,13 +40,15 @@ export function useTheme() {
 /**
  * Runs before paint. Kept as a string so it can be inlined in <head>.
  *
- * Dark is the default rather than the OS preference: the neon band the page
- * opens on is dark regardless, so a light body underneath it reads as two
- * unrelated designs stacked. A stored choice still wins.
+ * Light is the default: the pastel aurora is the headline look, and it is the
+ * theme the design was drawn for. A stored choice still wins, and the OS
+ * preference is deliberately not consulted — a visitor on a dark-mode machine
+ * should still see the intended first impression.
  */
 export const THEME_INIT_SCRIPT = `
 (function(){try{
-  var s = localStorage.getItem('${STORAGE_KEY}');
-  if (s !== 'light') document.documentElement.classList.add('dark');
-}catch(e){document.documentElement.classList.add('dark');}})();
+  if (localStorage.getItem('${STORAGE_KEY}') === 'dark') {
+    document.documentElement.classList.add('dark');
+  }
+}catch(e){}})();
 `;

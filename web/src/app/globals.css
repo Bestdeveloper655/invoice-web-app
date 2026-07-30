@@ -7,69 +7,92 @@
 /*
  * Palette.
  *
- * Warm neutrals rather than the cool blue-grays most invoicing tools default
- * to — it reads as paper-adjacent, which suits the product. The accent is a
- * deep indigo-violet: high enough contrast to carry the primary action, and
- * deliberately not the green the category is saturated with.
+ * Light is the headline theme: a pastel aurora across the whole page with
+ * glass panels floating on it. Dark keeps the same aurora hues on a near-black
+ * base. Because the backdrop is one fixed layer behind everything, there are no
+ * band edges to blend — the seam problem the previous design fought is gone by
+ * construction.
  */
 :root {
-  --bg: #faf9f7;
-  --surface: #ffffff;
-  --surface-2: #f4f2ee;
-  --border: #e6e2db;
-  --border-strong: #d6d1c8;
-  --text: #1c1917;
-  --text-muted: #78716c;
-  --text-faint: #a8a29e;
+  --bg: linear-gradient(160deg, #fdf3ff 0%, #f3ecff 35%, #eafaff 70%, #f0fff9 100%);
+  --text: #0d0d1a;
+  --text-muted: #4b4b63;
+  --text-faint: #8a8aa3;
 
-  --accent: #4f46c9;
-  --accent-hover: #4038b0;
-  --accent-soft: #eeecfb;
+  /* Glass panels. Semi-transparent so the aurora shows through. */
+  --surface: rgba(255, 255, 255, 0.72);
+  --surface-solid: #ffffff;
+  --surface-2: rgba(255, 255, 255, 0.5);
+  --border: rgba(124, 58, 237, 0.18);
+  --border-strong: rgba(124, 58, 237, 0.3);
+  --input-bg: rgba(255, 255, 255, 0.72);
+
+  --neon-pink: #ff1fae;
+  --neon-violet: #7c3aed;
+  --neon-cyan: #00d9ff;
+  --neon-mint: #14f1b2;
+
+  --accent: #7c3aed;
+  --accent-hover: #6b2fd6;
+  --accent-soft: rgba(124, 58, 237, 0.1);
   --accent-text: #ffffff;
 
-  --danger: #b3261e;
-  --danger-soft: #fdeceb;
+  --btn-grad: linear-gradient(90deg, #ff1fae, #7c3aed);
+  --btn-shadow: 0 8px 30px rgba(255, 31, 174, 0.4),
+    0 2px 12px rgba(124, 58, 237, 0.3);
 
-  --ring: rgba(79, 70, 201, 0.28);
-  --shadow-sheet: 0 1px 2px rgba(28, 25, 23, 0.04),
-    0 12px 32px -8px rgba(28, 25, 23, 0.10);
+  --danger: #c01c4e;
+  --danger-soft: rgba(255, 31, 174, 0.1);
+
+  --ring: rgba(124, 58, 237, 0.28);
+  --shadow-card: 0 20px 60px rgba(124, 58, 237, 0.16);
+
+  --aurora-opacity: 0.9;
+  --aurora-blur: 70px;
+  --aurora-blend: multiply;
+  --grid-line: rgba(124, 58, 237, 0.1);
 
   --table-head-bg: #16121f;
   --table-head-text: #ffffff;
-
 }
 
 .dark {
-  /* Exactly the neon band's base colour. The band's aurora dissolves into this
-     at its lower edge, so band and page are one continuous surface with no
-     seam to see. */
-  --bg: #0a0618;
-  --surface: #171227;
-  --surface-2: #1f1830;
-  --border: #2a2140;
-  --border-strong: #3b3057;
-  --text: #f0eef8;
-  --text-muted: #a09ab8;
-  --text-faint: #6d6688;
+  --bg: #0b0714;
+  --text: #ffffff;
+  --text-muted: #c9c4dd;
+  --text-faint: #8a84a8;
 
-  --accent: #8b82f5;
-  --accent-hover: #9d95f7;
-  --accent-soft: #23204a;
-  --accent-text: #14120f;
+  --surface: rgba(23, 16, 36, 0.72);
+  --surface-solid: #171024;
+  --surface-2: rgba(34, 26, 53, 0.6);
+  --border: rgba(255, 255, 255, 0.09);
+  --border-strong: rgba(255, 255, 255, 0.18);
+  --input-bg: rgba(34, 26, 53, 0.75);
 
-  --danger: #f5867d;
-  --danger-soft: #2e1a19;
+  --accent: #a78bfa;
+  --accent-hover: #b9a3fc;
+  --accent-soft: rgba(167, 139, 250, 0.14);
+  --accent-text: #0b0714;
 
-  --ring: rgba(139, 130, 245, 0.30);
-  --shadow-sheet: 0 1px 2px rgba(0, 0, 0, 0.4), 0 16px 40px -12px rgba(0, 0, 0, 0.6);
+  --btn-shadow: 0 8px 30px rgba(255, 47, 179, 0.4),
+    0 2px 10px rgba(139, 92, 246, 0.3);
+
+  --danger: #ff8ad4;
+  --danger-soft: rgba(255, 47, 179, 0.12);
+
+  --ring: rgba(167, 139, 250, 0.3);
+  --shadow-card: 0 30px 80px rgba(0, 0, 0, 0.5);
+
+  --aurora-opacity: 0.8;
+  --aurora-blur: 80px;
+  --aurora-blend: normal;
+  --grid-line: rgba(139, 92, 246, 0.08);
 
   --table-head-bg: #241d38;
   --table-head-text: #e8e4f5;
-
 }
 
 @theme inline {
-  --color-bg: var(--bg);
   --color-surface: var(--surface);
   --color-surface-2: var(--surface-2);
   --color-border: var(--border);
@@ -82,102 +105,132 @@
   --color-accent-soft: var(--accent-soft);
   --color-accent-text: var(--accent-text);
   --color-danger: var(--danger);
-  --font-sans: var(--font-geist-sans);
+  --font-sans: var(--font-inter);
+  --font-display: var(--font-archivo);
 }
 
 body {
   background: var(--bg);
+  background-attachment: fixed;
   color: var(--text);
-  font-family: var(--font-geist-sans), system-ui, sans-serif;
+  min-height: 100vh;
+  overflow-x: hidden;
+  font-family: var(--font-inter), system-ui, sans-serif;
   -webkit-font-smoothing: antialiased;
-  text-rendering: optimizeLegibility;
+}
+
+/* ---------- Aurora backdrop ---------- */
+
+/*
+ * One fixed layer behind the whole page.
+ *
+ * `multiply` in the light theme is what keeps the blobs pastel instead of
+ * washing to white; in dark they blend normally so they read as light sources.
+ */
+.aurora {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  opacity: var(--aurora-opacity);
+}
+
+.aurora-blob {
+  position: absolute;
+  border-radius: 50%;
+  filter: blur(var(--aurora-blur));
+  mix-blend-mode: var(--aurora-blend);
+  animation: aurora-drift 18s ease-in-out infinite alternate;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .aurora-blob {
+    animation: none;
+  }
+}
+
+@keyframes aurora-drift {
+  from {
+    transform: translate(0, 0) scale(1);
+  }
+  to {
+    transform: translate(-6vw, 4vw) scale(1.15);
+  }
+}
+
+/* Faint grid, masked so it fades out rather than tiling the whole viewport. */
+.grid-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  background-image:
+    linear-gradient(var(--grid-line) 1px, transparent 1px),
+    linear-gradient(90deg, var(--grid-line) 1px, transparent 1px);
+  background-size: 56px 56px;
+  -webkit-mask-image: radial-gradient(
+    ellipse at 70% 20%,
+    black 0%,
+    transparent 70%
+  );
+  mask-image: radial-gradient(ellipse at 70% 20%, black 0%, transparent 70%);
+}
+
+/* Everything real sits above the two fixed backdrop layers. */
+.page {
+  position: relative;
+  z-index: 1;
+}
+
+/* ---------- Surfaces ---------- */
+
+/* Glass card. Needs the blur to read as glass rather than just translucent. */
+.panel {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  box-shadow: var(--shadow-card);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
 }
 
 /*
- * The invoice sheet never themes. It represents paper, and the PDF is always
- * white — a dark preview would stop matching the file that gets downloaded.
- * Its own tokens are fixed so the document reads identically in either mode.
+ * The invoice sheet never themes. It stands in for paper, and the PDF is always
+ * white — a translucent or dark sheet would stop matching the downloaded file.
+ * Solid, not glass, for the same reason.
  */
 .sheet {
   color-scheme: light;
-  --ink: #191614;
-  --ink-soft: #575049;
-  --ink-faint: #a9a29a;
-  --rule: #e7e3dc;
-  --rule-strong: #191614;
+  --ink: #0d0d1a;
+  --ink-soft: #55556e;
+  --ink-faint: #9a9ab0;
+  --rule: #e7e3f0;
+  --rule-strong: #0d0d1a;
   background: #ffffff;
   color: var(--ink);
 }
 
-/*
- * Inline document fields.
- *
- * Empty fields carry a faint wash so a first-time visitor can see where to
- * type; once filled they fade back to plain text and the sheet reads as a
- * document rather than a form.
- */
-.field {
-  width: 100%;
-  font: inherit;
-  color: inherit;
-  background: transparent;
-  border: 1px solid transparent;
-  border-radius: 4px;
-  padding: 1px 4px;
-  margin-left: -4px;
-  outline: none;
-  transition:
-    background-color 120ms ease,
-    border-color 120ms ease,
-    box-shadow 120ms ease;
-}
-.field::placeholder {
-  color: var(--ink-faint);
-}
-.field:placeholder-shown:not(:focus) {
-  background: #faf8f5;
-  border-color: #f0ece6;
-}
-.field:hover:not(:disabled):not(:focus) {
-  background: #f5f2ed;
-  border-color: #e7e3dc;
-}
-.field:focus {
-  background: #ffffff;
-  border-color: var(--accent);
-  box-shadow: 0 0 0 3px var(--ring);
-}
-.field:disabled {
-  background: transparent;
-  border-color: transparent;
-  cursor: default;
-}
+/* ---------- Form controls ---------- */
 
-/*
- * Form controls.
- *
- * Explicitly boxed, unlike the invisible-until-hover fields the sheet used.
- * The form is a form now, not a document pretending to be one, so the
- * affordance should be obvious.
- */
 .input {
   width: 100%;
   height: 2.375rem;
   padding: 0 0.7rem;
-  border-radius: 8px;
+  border-radius: 9px;
   border: 1px solid var(--border-strong);
-  background: var(--surface);
+  background: var(--input-bg);
   color: var(--text);
   font-size: 0.875rem;
+  font-family: inherit;
   transition:
-    border-color 120ms ease,
-    box-shadow 120ms ease;
+    border-color 140ms ease,
+    box-shadow 140ms ease;
 }
 .input::placeholder {
   color: var(--text-faint);
 }
 .input:hover:not(:focus):not(:disabled) {
-  border-color: var(--text-faint);
+  border-color: var(--accent);
 }
 .input:focus {
   outline: none;
@@ -198,202 +251,123 @@ textarea.input {
   color: var(--text-muted);
 }
 
-/* The line-items header bar. Inverted against the page so it anchors the
-   table, matching the reference in both themes. */
 .table-head {
   background: var(--table-head-bg);
   color: var(--table-head-text);
 }
 
-/* Buttons in the top bar. */
+/* ---------- Buttons ---------- */
+
 .btn {
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 0.4rem;
-  height: 2.125rem;
-  padding: 0 0.85rem;
-  border-radius: 7px;
+  height: 2.25rem;
+  padding: 0 1.1rem;
+  border-radius: 999px;
   font-size: 0.8125rem;
-  font-weight: 500;
-  border: 1px solid transparent;
-  transition:
-    background-color 120ms ease,
-    border-color 120ms ease,
-    color 120ms ease,
-    opacity 120ms ease;
-  white-space: nowrap;
-}
-.btn-primary {
-  background: var(--accent);
-  color: var(--accent-text);
   font-weight: 600;
+  border: 1px solid transparent;
+  font-family: inherit;
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    transform 180ms ease,
+    box-shadow 180ms ease,
+    border-color 180ms ease,
+    color 180ms ease;
 }
-.btn-primary:hover:not(:disabled) {
-  background: var(--accent-hover);
+
+/* The primary action, in the brand gradient. */
+.btn-neon {
+  background: var(--btn-grad);
+  color: #ffffff;
+  box-shadow: var(--btn-shadow);
 }
-.btn-primary:disabled {
+.btn-neon:hover:not(:disabled) {
+  transform: translateY(-2px);
+  box-shadow: 0 12px 40px rgba(255, 47, 179, 0.45);
+}
+.btn-neon:disabled {
   opacity: 0.55;
   cursor: not-allowed;
+  box-shadow: none;
 }
-.btn-outline {
+
+.btn-ghost {
+  background: var(--surface-2);
   border-color: var(--border-strong);
   color: var(--text);
-  background: var(--surface);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
 }
-.btn-outline:hover {
-  border-color: var(--text-muted);
+.btn-ghost:hover:not(:disabled) {
+  border-color: var(--neon-cyan);
+  box-shadow: 0 0 18px rgba(0, 217, 255, 0.28);
 }
-.btn-ghost {
+
+.btn-quiet {
   color: var(--text-muted);
 }
-.btn-ghost:hover {
+.btn-quiet:hover {
   color: var(--text);
-  background: var(--surface-2);
 }
+
 .btn:focus-visible {
   outline: none;
   box-shadow: 0 0 0 3px var(--ring);
 }
 
-/*
- * Neon band.
- *
- * The header and hero sit on a fixed dark aurora regardless of theme — the
- * gradient only reads on a dark base, and a hero band that ignores the page
- * theme is a normal pattern. Everything below it follows the toggle.
- */
-.neon {
-  --neon-ink: #f4f2ff;
-  --neon-ink-soft: #b9b3d6;
-  --neon-ink-faint: #7d76a3;
-  --neon-line: rgba(255, 255, 255, 0.10);
-  position: relative;
-  isolation: isolate;
-  /* The gradient layer is inset negatively so the washes originate off-canvas;
-     without clipping it spills into whatever follows the band. */
-  overflow: hidden;
-  background: #0a0618;
-  color: var(--neon-ink);
+/* ---------- Type ---------- */
+
+.display {
+  font-family: var(--font-archivo), var(--font-inter), sans-serif;
+  font-weight: 600;
+  letter-spacing: 0.16em;
+  line-height: 1.08;
 }
 
-/* Three overlapping radial washes. Blurring them is what turns hard-edged
-   circles into an aurora rather than a set of coloured dots. */
-.neon::before {
-  content: "";
-  position: absolute;
-  inset: -30% -10% -40%;
-  z-index: -1;
-  background:
-    radial-gradient(38% 46% at 74% 30%, rgba(255, 46, 159, 0.75), transparent 68%),
-    radial-gradient(34% 44% at 88% 62%, rgba(123, 47, 247, 0.72), transparent 70%),
-    radial-gradient(30% 40% at 62% 82%, rgba(33, 212, 253, 0.55), transparent 72%),
-    radial-gradient(50% 60% at 20% 20%, rgba(76, 29, 149, 0.45), transparent 75%);
-  filter: blur(46px) saturate(125%);
-  pointer-events: none;
+/* Gradient wordmark. Falls back to solid text where background-clip is
+   unsupported, which is why the colour is set before it is cleared. */
+.display-gradient {
+  color: var(--text);
+  background: linear-gradient(
+    100deg,
+    #0d0d1a 12%,
+    var(--neon-violet) 45%,
+    var(--neon-pink) 72%,
+    var(--neon-cyan) 98%
+  );
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+}
+.dark .display-gradient {
+  background: linear-gradient(100deg, #ffffff 35%, #d8b4fe 60%, #ff8ad4 85%);
+  -webkit-background-clip: text;
+  background-clip: text;
 }
 
-/* Grain, to stop the large gradient areas from banding. */
-.neon::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  z-index: -1;
-  opacity: 0.035;
-  pointer-events: none;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
-}
-
-/*
- * Dissolves the aurora into the page background at the band's lower edge.
- *
- * This has to sit *above* the gradient (which lives on .neon::before at
- * z-index -1) and below the header and hero content (z-index 10) — hence a real
- * element at z-index 1 rather than another pseudo-element on .neon, whose two
- * pseudo slots are already spoken for by the aurora and the grain.
- */
-.band-bottom-fade,
-.band-top-fade {
-  position: absolute;
-  inset-inline: 0;
-  z-index: 1;
-  pointer-events: none;
-  height: var(--fade-height, 190px);
-}
-
-.band-bottom-fade {
-  bottom: 0;
-  background: linear-gradient(to bottom, transparent 0%, var(--bg) 90%);
-}
-
-/* Mirror of the above, for a band that follows the page rather than preceding
-   it — the footer. */
-.band-top-fade {
-  top: 0;
-  background: linear-gradient(to top, transparent 0%, var(--bg) 90%);
-}
-
-.neon-display {
-  font-weight: 200;
-  letter-spacing: 0.14em;
+.eyebrow {
+  letter-spacing: 0.35em;
+  font-size: 11.5px;
+  font-weight: 600;
   text-transform: uppercase;
-  line-height: 1.05;
+  color: var(--neon-violet);
+}
+.dark .eyebrow {
+  color: var(--text-faint);
 }
 
-.neon-sub {
-  font-weight: 300;
-  letter-spacing: 0.22em;
-  text-transform: uppercase;
+/* "Saved" indicator — mint, with a faint glow in dark. */
+.saved-tick {
+  color: #0f9e7a;
+  font-size: 11.5px;
 }
-
-.neon-link {
-  color: var(--neon-ink-soft);
-  font-size: 0.8125rem;
-  letter-spacing: 0.02em;
-  transition: color 140ms ease;
-}
-.neon-link:hover {
-  color: var(--neon-ink);
-}
-
-.neon-cta {
-  background: linear-gradient(97deg, #7b2ff7 0%, #d926a9 55%, #ff2e9f 100%);
-  color: #ffffff;
-  box-shadow: 0 6px 22px -6px rgba(217, 38, 169, 0.65);
-  transition: filter 140ms ease, box-shadow 140ms ease;
-}
-.neon-cta:hover:not(:disabled) {
-  filter: brightness(1.1);
-  box-shadow: 0 8px 28px -6px rgba(217, 38, 169, 0.8);
-}
-.neon-cta:disabled {
-  opacity: 0.55;
-  cursor: not-allowed;
-}
-
-.neon-outline {
-  border: 1px solid rgba(255, 255, 255, 0.22);
-  color: var(--neon-ink);
-  background: rgba(255, 255, 255, 0.04);
-  transition: border-color 140ms ease, background-color 140ms ease;
-}
-.neon-outline:hover {
-  border-color: rgba(255, 255, 255, 0.45);
-  background: rgba(255, 255, 255, 0.09);
-}
-
-@media (prefers-reduced-motion: no-preference) {
-  .neon-drift::before {
-    animation: neon-drift 26s ease-in-out infinite alternate;
-  }
-}
-@keyframes neon-drift {
-  from {
-    transform: translate3d(0, 0, 0) scale(1);
-  }
-  to {
-    transform: translate3d(-3%, 2%, 0) scale(1.08);
-  }
+.dark .saved-tick {
+  color: var(--neon-mint);
+  text-shadow: 0 0 8px rgba(20, 241, 178, 0.55);
 }
 
 @media print {
