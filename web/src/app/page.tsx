@@ -73,11 +73,12 @@ export default function Home() {
           downloading={downloading}
           disabled={!invoice}
         />
+        {/* Dissolves the aurora into the page colour before the band ends, so
+            there is no edge where the two meet. */}
+        <div aria-hidden className="band-bottom-fade" />
       </div>
 
-      {/* band-fade carries the hero's violet down over ~420px so there is no
-          hard seam between the band and the page. */}
-      <section id="invoice" ref={sheetRef} className="band-fade scroll-mt-4">
+      <section id="invoice" ref={sheetRef} className="scroll-mt-4">
         {error && (
           <div
             role="alert"

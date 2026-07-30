@@ -34,21 +34,20 @@
   --shadow-sheet: 0 1px 2px rgba(28, 25, 23, 0.04),
     0 12px 32px -8px rgba(28, 25, 23, 0.10);
 
-  /* Carries the neon band's violet a little way down the page so the hero and
-     the body read as one surface rather than two stacked blocks. Lighter here,
-     since it has to resolve into an off-white background. */
-  --band-fade: rgba(86, 44, 150, 0.22);
 }
 
 .dark {
-  --bg: #14120f;
-  --surface: #1c1a17;
-  --surface-2: #24211d;
-  --border: #302c27;
-  --border-strong: #423d36;
-  --text: #f2efe9;
-  --text-muted: #a29b90;
-  --text-faint: #6f675d;
+  /* Exactly the neon band's base colour. The band's aurora dissolves into this
+     at its lower edge, so band and page are one continuous surface with no
+     seam to see. */
+  --bg: #0a0618;
+  --surface: #171227;
+  --surface-2: #1f1830;
+  --border: #2a2140;
+  --border-strong: #3b3057;
+  --text: #f0eef8;
+  --text-muted: #a09ab8;
+  --text-faint: #6d6688;
 
   --accent: #8b82f5;
   --accent-hover: #9d95f7;
@@ -61,7 +60,6 @@
   --ring: rgba(139, 130, 245, 0.30);
   --shadow-sheet: 0 1px 2px rgba(0, 0, 0, 0.4), 0 16px 40px -12px rgba(0, 0, 0, 0.6);
 
-  --band-fade: rgba(46, 20, 88, 0.95);
 }
 
 @theme inline {
@@ -249,18 +247,21 @@ body {
 }
 
 /*
- * Fades the band's colour into the page background over ~420px, so there is no
- * hard seam where the hero ends. Painted as a background layer rather than an
- * overlay, which keeps it out of the sticky toolbar's stacking context.
+ * Dissolves the aurora into the page background at the band's lower edge.
+ *
+ * This has to sit *above* the gradient (which lives on .neon::before at
+ * z-index -1) and below the header and hero content (z-index 10) — hence a real
+ * element at z-index 1 rather than another pseudo-element on .neon, whose two
+ * pseudo slots are already spoken for by the aurora and the grain.
  */
-.band-fade {
-  background-color: var(--bg);
-  background-image: linear-gradient(
-    to bottom,
-    var(--band-fade) 0%,
-    transparent 420px
-  );
-  background-repeat: no-repeat;
+.band-bottom-fade {
+  position: absolute;
+  inset-inline: 0;
+  bottom: 0;
+  height: 190px;
+  z-index: 1;
+  pointer-events: none;
+  background: linear-gradient(to bottom, transparent 0%, var(--bg) 90%);
 }
 
 .neon-display {

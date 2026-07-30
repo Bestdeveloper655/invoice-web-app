@@ -20,7 +20,10 @@ export function Hero({
   disabled: boolean;
 }) {
   return (
-    <section className="relative z-10 mx-auto max-w-[1180px] px-5 pb-24 pt-14 sm:pb-32 sm:pt-20">
+    /* Generous bottom padding is load-bearing, not decorative: it keeps the
+       hero's light-on-dark text clear of the band's bottom fade, which resolves
+       to near-white in the light theme. */
+    <section className="relative z-10 mx-auto max-w-[1180px] px-5 pb-44 pt-14 sm:pb-56 sm:pt-20">
       <div className="mx-auto max-w-[720px] text-center">
         <p className="neon-sub mb-5 text-[11px] text-[color:var(--neon-ink-faint)]">
           Free · No signup required
