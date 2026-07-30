@@ -42,7 +42,7 @@ export function InvoiceDocument({
     onUpdate({ [key]: { ...invoice[key], ...patch } } as Partial<Invoice>);
 
   return (
-    <article className="invoice-sheet mx-auto w-full max-w-[820px] rounded-lg px-8 py-10 text-[13.5px] leading-relaxed shadow-lg sm:px-14 sm:py-14">
+    <article className="sheet mx-auto w-full max-w-[820px] rounded-lg px-8 py-10 text-[13.5px] leading-relaxed shadow-lg sm:px-14 sm:py-14">
       <header className="mb-9 flex items-start justify-between gap-8">
         <div className="min-w-0 flex-1">
           <LogoSlot
@@ -53,7 +53,7 @@ export function InvoiceDocument({
           <h1 className="text-[30px] font-bold leading-none tracking-tight">Invoice</h1>
         </div>
 
-        <div className="w-[260px] shrink-0 text-right text-[12.5px] text-slate-600">
+        <div className="w-[260px] shrink-0 text-right text-[12.5px] text-[color:var(--ink-soft)]">
           <MetaRow label="Number" editable={editable}>
             <InlineText
               value={invoice.number}
@@ -61,7 +61,7 @@ export function InvoiceDocument({
               placeholder="INV-0001"
               editable={editable}
               align="right"
-              className="font-semibold text-slate-900"
+              className="font-semibold text-[color:var(--ink)]"
             />
           </MetaRow>
           {/* The label prefixes the value in preview so this block reads the
@@ -94,7 +94,7 @@ export function InvoiceDocument({
               <select
                 value={currency}
                 onChange={(e) => onUpdate({ currency: e.target.value })}
-                className="inline-field w-full cursor-pointer pr-1 text-right"
+                className="field w-full cursor-pointer pr-1 text-right"
               >
                 {CURRENCIES.map((c) => (
                   <option key={c.code} value={c.code}>
@@ -124,7 +124,7 @@ export function InvoiceDocument({
 
       <table className="mb-5 w-full border-collapse">
         <thead>
-          <tr className="border-b-2 border-slate-800 text-[10.5px] uppercase tracking-wider text-slate-500">
+          <tr className="border-b-2 border-[color:var(--rule-strong)] text-[10.5px] uppercase tracking-wider text-[color:var(--ink-soft)]">
             <th className="pb-2 text-left font-medium">Description</th>
             <th className="w-[72px] pb-2 pl-3 text-right font-medium">Qty</th>
             <th className="w-[110px] pb-2 pl-3 text-right font-medium">Rate</th>
@@ -134,7 +134,7 @@ export function InvoiceDocument({
         </thead>
         <tbody>
           {invoice.items.map((item, index) => (
-            <tr key={item.id} className="group border-b border-slate-100 align-top">
+            <tr key={item.id} className="group border-b border-[color:var(--rule)] align-top">
               <td className="py-1.5 pr-2">
                 <InlineText
                   value={item.description}
@@ -196,7 +196,7 @@ export function InvoiceDocument({
         <button
           type="button"
           onClick={onAddItem}
-          className="mb-6 text-[12.5px] font-medium text-slate-500 transition hover:text-slate-900"
+          className="mb-6 rounded px-1.5 py-1 text-[12.5px] font-medium text-[#4f46c9] transition hover:bg-[#eeecfb]"
         >
           + Add line item
         </button>
@@ -227,7 +227,7 @@ export function InvoiceDocument({
 
             {(editable || totals.shipping_minor !== 0) && (
               <tr>
-                <td className="py-1 pr-3 text-slate-600">Shipping</td>
+                <td className="py-1 pr-3 text-[color:var(--ink-soft)]">Shipping</td>
                 <td className="py-1 text-right">
                   <InlineMoney
                     minor={invoice.shipping_minor}
@@ -239,8 +239,8 @@ export function InvoiceDocument({
               </tr>
             )}
 
-            <tr className="border-t border-slate-200">
-              <td className="pt-2 pr-3 text-slate-600">Total</td>
+            <tr className="border-t border-[color:var(--rule)]">
+              <td className="pt-2 pr-3 text-[color:var(--ink-soft)]">Total</td>
               <td className="pt-2 text-right font-medium">
                 {currency} {money(totals.total_minor)}
               </td>
@@ -248,7 +248,7 @@ export function InvoiceDocument({
 
             {(editable || totals.amount_paid_minor !== 0) && (
               <tr>
-                <td className="py-1 pr-3 text-slate-600">Amount paid</td>
+                <td className="py-1 pr-3 text-[color:var(--ink-soft)]">Amount paid</td>
                 <td className="py-1 text-right">
                   <InlineMoney
                     minor={invoice.amount_paid_minor}
@@ -260,7 +260,7 @@ export function InvoiceDocument({
               </tr>
             )}
 
-            <tr className="border-t-2 border-slate-800">
+            <tr className="border-t-2 border-[color:var(--rule-strong)]">
               <td className="pt-2.5 pr-3 text-[15px] font-bold">Balance due</td>
               <td className="pt-2.5 text-right text-[15px] font-bold">
                 {currency} {money(totals.balance_due_minor)}
@@ -318,7 +318,7 @@ function MetaRow({
 
   return (
     <div className="mb-0.5 flex items-baseline justify-end gap-2">
-      <span className="text-[10px] uppercase tracking-wider text-slate-400">
+      <span className="text-[10px] uppercase tracking-wider text-[color:var(--ink-faint)]">
         {label}
       </span>
       <div className="w-[160px]">{children}</div>
@@ -343,7 +343,7 @@ function PartyBlock({
 
   return (
     <section>
-      <div className="mb-1.5 text-[10.5px] font-medium uppercase tracking-wider text-slate-500">
+      <div className="mb-1.5 text-[10.5px] font-medium uppercase tracking-wider text-[color:var(--ink-soft)]">
         {label}
       </div>
       <InlineText
@@ -360,33 +360,33 @@ function PartyBlock({
             onChange={(address) => onChange({ address })}
             placeholder="Address"
             editable
-            className="text-slate-600"
+            className="text-[color:var(--ink-soft)]"
           />
           <InlineText
             value={party.email}
             onChange={(email) => onChange({ email })}
             placeholder="Email"
             editable
-            className="text-slate-600"
+            className="text-[color:var(--ink-soft)]"
           />
           <InlineText
             value={party.phone}
             onChange={(phone) => onChange({ phone })}
             placeholder="Phone"
             editable
-            className="text-slate-600"
+            className="text-[color:var(--ink-soft)]"
           />
           <InlineText
             value={party.tax_number}
             onChange={(tax_number) => onChange({ tax_number })}
             placeholder="Tax / NTN"
             editable
-            className="text-slate-600"
+            className="text-[color:var(--ink-soft)]"
           />
         </>
       ) : (
         detailLines && (
-          <p className="whitespace-pre-line text-slate-600">{detailLines}</p>
+          <p className="whitespace-pre-line text-[color:var(--ink-soft)]">{detailLines}</p>
         )
       )}
     </section>
@@ -426,7 +426,7 @@ function AdjustmentRow({
     if (!active || amountMinor === 0) return null;
     return (
       <tr>
-        <td className="py-1 pr-3 text-slate-600">
+        <td className="py-1 pr-3 text-[color:var(--ink-soft)]">
           {label}
           {adjustment.type === "percent" && ` (${adjustment.value}%)`}
         </td>
@@ -442,8 +442,8 @@ function AdjustmentRow({
     <tr>
       <td className="py-1 pr-3">
         <div className="flex items-center gap-1.5">
-          <span className="text-slate-600">{label}</span>
-          <div className="flex overflow-hidden rounded border border-slate-200 text-[10px]">
+          <span className="text-[color:var(--ink-soft)]">{label}</span>
+          <div className="flex overflow-hidden rounded border border-[color:var(--rule)] text-[10px]">
             {ADJUSTMENT_MODES.map((mode) => (
               <button
                 key={mode.value}
@@ -451,8 +451,13 @@ function AdjustmentRow({
                 onClick={() => onChange({ type: mode.value, value: "0" })}
                 className={
                   adjustment.type === mode.value
-                    ? "bg-slate-800 px-1.5 py-0.5 text-white"
-                    : "px-1.5 py-0.5 text-slate-500 hover:bg-slate-50"
+                    ? "px-1.5 py-0.5 font-medium text-white"
+                    : "px-1.5 py-0.5 text-[color:var(--ink-soft)] hover:bg-[#f5f2ed]"
+                }
+                style={
+                  adjustment.type === mode.value
+                    ? { background: "#4f46c9" }
+                    : undefined
                 }
               >
                 {mode.label}
@@ -467,7 +472,7 @@ function AdjustmentRow({
               onChange={(e) =>
                 onChange({ type: "percent", value: e.target.value })
               }
-              className="inline-field w-12 text-right tabular-nums"
+              className="field w-12 text-right tabular-nums"
             />
           )}
         </div>
@@ -481,7 +486,7 @@ function AdjustmentRow({
             editable
           />
         ) : (
-          <span className={active ? "" : "text-slate-300"}>
+          <span className={active ? "" : "text-[color:var(--ink-faint)]"}>
             {negative && active && amountMinor !== 0 ? "-" : ""}
             {formatAmount(amountMinor, currency)}
           </span>
@@ -494,7 +499,7 @@ function AdjustmentRow({
 function TotalRow({ label, value }: { label: string; value: string }) {
   return (
     <tr>
-      <td className="py-1 pr-3 text-slate-600">{label}</td>
+      <td className="py-1 pr-3 text-[color:var(--ink-soft)]">{label}</td>
       <td className="py-1 text-right">{value}</td>
     </tr>
   );
@@ -516,7 +521,7 @@ function FooterBlock({
   if (!editable && !value) return <div />;
   return (
     <section>
-      <div className="mb-1 text-[10.5px] font-medium uppercase tracking-wider text-slate-500">
+      <div className="mb-1 text-[10.5px] font-medium uppercase tracking-wider text-[color:var(--ink-soft)]">
         {label}
       </div>
       <InlineTextArea
@@ -524,7 +529,7 @@ function FooterBlock({
         onChange={onChange}
         placeholder={placeholder}
         editable={editable}
-        className="text-slate-600"
+        className="text-[color:var(--ink-soft)]"
       />
     </section>
   );
@@ -548,7 +553,7 @@ function RowButton({
       title={label}
       disabled={disabled}
       onClick={onClick}
-      className="flex h-5 w-5 items-center justify-center rounded text-[11px] text-slate-400 transition hover:bg-slate-100 hover:text-slate-900 disabled:opacity-25 disabled:hover:bg-transparent"
+      className="flex h-5 w-5 items-center justify-center rounded text-[11px] text-[color:var(--ink-faint)] transition hover:bg-[#f0ece6] hover:text-[color:var(--ink)] disabled:opacity-25 disabled:hover:bg-transparent"
     >
       {children}
     </button>
@@ -582,7 +587,7 @@ function LogoSlot({
           <button
             type="button"
             onClick={() => onChange(null)}
-            className="absolute -right-2 -top-2 hidden h-5 w-5 items-center justify-center rounded-full bg-slate-800 text-[11px] text-white group-hover/logo:flex"
+            className="absolute -right-2 -top-2 hidden h-5 w-5 items-center justify-center rounded-full bg-[color:var(--ink)] text-[11px] text-white group-hover/logo:flex"
             aria-label="Remove logo"
           >
             ×
@@ -592,7 +597,7 @@ function LogoSlot({
         <button
           type="button"
           onClick={() => input.current?.click()}
-          className="rounded border border-dashed border-slate-300 px-3 py-2 text-[11.5px] text-slate-400 transition hover:border-slate-400 hover:text-slate-600"
+          className="rounded border border-dashed border-[color:var(--rule)] px-3 py-2 text-[11.5px] text-[color:var(--ink-faint)] transition hover:border-[color:var(--ink-faint)] hover:text-[color:var(--ink-soft)]"
         >
           + Add logo
         </button>

@@ -1,82 +1,196 @@
 @import "tailwindcss";
 
-/* Class-based dark mode: the theme toggle writes `.dark` onto <html>, so the
-   user's choice wins over the OS preference. */
+/* Class-based dark mode: the toggle writes `.dark` onto <html>, so an explicit
+   choice beats the OS preference. */
 @custom-variant dark (&:where(.dark, .dark *));
 
+/*
+ * Palette.
+ *
+ * Warm neutrals rather than the cool blue-grays most invoicing tools default
+ * to — it reads as paper-adjacent, which suits the product. The accent is a
+ * deep indigo-violet: high enough contrast to carry the primary action, and
+ * deliberately not the green the category is saturated with.
+ */
 :root {
-  /* App chrome — the surface the invoice sheet sits on. */
-  --app-bg: #f1f3f5;
-  --app-panel: #ffffff;
-  --app-border: #e2e5e9;
-  --app-text: #14171a;
-  --app-muted: #6b7280;
-  --app-accent: #14171a;
-  --app-accent-text: #ffffff;
+  --bg: #faf9f7;
+  --surface: #ffffff;
+  --surface-2: #f4f2ee;
+  --border: #e6e2db;
+  --border-strong: #d6d1c8;
+  --text: #1c1917;
+  --text-muted: #78716c;
+  --text-faint: #a8a29e;
+
+  --accent: #4f46c9;
+  --accent-hover: #4038b0;
+  --accent-soft: #eeecfb;
+  --accent-text: #ffffff;
+
+  --danger: #b3261e;
+  --danger-soft: #fdeceb;
+
+  --ring: rgba(79, 70, 201, 0.28);
+  --shadow-sheet: 0 1px 2px rgba(28, 25, 23, 0.04),
+    0 12px 32px -8px rgba(28, 25, 23, 0.10);
 }
 
 .dark {
-  --app-bg: #0d0f12;
-  --app-panel: #16191d;
-  --app-border: #262a30;
-  --app-text: #e8eaed;
-  --app-muted: #8b929c;
-  --app-accent: #f5f6f7;
-  --app-accent-text: #14171a;
+  --bg: #14120f;
+  --surface: #1c1a17;
+  --surface-2: #24211d;
+  --border: #302c27;
+  --border-strong: #423d36;
+  --text: #f2efe9;
+  --text-muted: #a29b90;
+  --text-faint: #6f675d;
+
+  --accent: #8b82f5;
+  --accent-hover: #9d95f7;
+  --accent-soft: #23204a;
+  --accent-text: #14120f;
+
+  --danger: #f5867d;
+  --danger-soft: #2e1a19;
+
+  --ring: rgba(139, 130, 245, 0.30);
+  --shadow-sheet: 0 1px 2px rgba(0, 0, 0, 0.4), 0 16px 40px -12px rgba(0, 0, 0, 0.6);
 }
 
 @theme inline {
-  --color-app-bg: var(--app-bg);
-  --color-app-panel: var(--app-panel);
-  --color-app-border: var(--app-border);
-  --color-app-text: var(--app-text);
-  --color-app-muted: var(--app-muted);
-  --color-app-accent: var(--app-accent);
-  --color-app-accent-text: var(--app-accent-text);
+  --color-bg: var(--bg);
+  --color-surface: var(--surface);
+  --color-surface-2: var(--surface-2);
+  --color-border: var(--border);
+  --color-border-strong: var(--border-strong);
+  --color-text: var(--text);
+  --color-text-muted: var(--text-muted);
+  --color-text-faint: var(--text-faint);
+  --color-accent: var(--accent);
+  --color-accent-hover: var(--accent-hover);
+  --color-accent-soft: var(--accent-soft);
+  --color-accent-text: var(--accent-text);
+  --color-danger: var(--danger);
   --font-sans: var(--font-geist-sans);
 }
 
 body {
-  background: var(--app-bg);
-  color: var(--app-text);
+  background: var(--bg);
+  color: var(--text);
   font-family: var(--font-geist-sans), system-ui, sans-serif;
   -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
 }
 
-/* The invoice sheet never themes. It represents paper, and the PDF is always
-   white — a dark preview would stop matching the file the user downloads. */
-.invoice-sheet {
+/*
+ * The invoice sheet never themes. It represents paper, and the PDF is always
+ * white — a dark preview would stop matching the file that gets downloaded.
+ * Its own tokens are fixed so the document reads identically in either mode.
+ */
+.sheet {
   color-scheme: light;
+  --ink: #191614;
+  --ink-soft: #575049;
+  --ink-faint: #a9a29a;
+  --rule: #e7e3dc;
+  --rule-strong: #191614;
   background: #ffffff;
-  color: #1a1a1a;
+  color: var(--ink);
 }
 
-/* Inline fields: invisible until you interact with them, so the document reads
-   as a document rather than a form. */
-.inline-field {
-  background: transparent;
-  border: 1px solid transparent;
-  border-radius: 3px;
-  outline: none;
-  transition: background-color 120ms, border-color 120ms;
+/*
+ * Inline document fields.
+ *
+ * Empty fields carry a faint wash so a first-time visitor can see where to
+ * type; once filled they fade back to plain text and the sheet reads as a
+ * document rather than a form.
+ */
+.field {
   width: 100%;
   font: inherit;
   color: inherit;
-}
-.inline-field::placeholder {
-  color: #c3c8ce;
-}
-.inline-field:hover:not(:disabled) {
-  background: #f4f6f8;
-}
-.inline-field:focus {
-  background: #ffffff;
-  border-color: #1a1a1a;
-  box-shadow: 0 0 0 1px #1a1a1a;
-}
-.inline-field:disabled {
   background: transparent;
+  border: 1px solid transparent;
+  border-radius: 4px;
+  padding: 1px 4px;
+  margin-left: -4px;
+  outline: none;
+  transition:
+    background-color 120ms ease,
+    border-color 120ms ease,
+    box-shadow 120ms ease;
+}
+.field::placeholder {
+  color: var(--ink-faint);
+}
+.field:placeholder-shown:not(:focus) {
+  background: #faf8f5;
+  border-color: #f0ece6;
+}
+.field:hover:not(:disabled):not(:focus) {
+  background: #f5f2ed;
+  border-color: #e7e3dc;
+}
+.field:focus {
+  background: #ffffff;
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--ring);
+}
+.field:disabled {
+  background: transparent;
+  border-color: transparent;
   cursor: default;
+}
+
+/* Buttons in the top bar. */
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem;
+  height: 2.125rem;
+  padding: 0 0.85rem;
+  border-radius: 7px;
+  font-size: 0.8125rem;
+  font-weight: 500;
+  border: 1px solid transparent;
+  transition:
+    background-color 120ms ease,
+    border-color 120ms ease,
+    color 120ms ease,
+    opacity 120ms ease;
+  white-space: nowrap;
+}
+.btn-primary {
+  background: var(--accent);
+  color: var(--accent-text);
+  font-weight: 600;
+}
+.btn-primary:hover:not(:disabled) {
+  background: var(--accent-hover);
+}
+.btn-primary:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+.btn-outline {
+  border-color: var(--border-strong);
+  color: var(--text);
+  background: var(--surface);
+}
+.btn-outline:hover {
+  border-color: var(--text-muted);
+}
+.btn-ghost {
+  color: var(--text-muted);
+}
+.btn-ghost:hover {
+  color: var(--text);
+  background: var(--surface-2);
+}
+.btn:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 3px var(--ring);
 }
 
 @media print {

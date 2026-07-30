@@ -15,7 +15,7 @@ import { formatAmount, toMajorString, toMinor } from "@/lib/invoice/money";
 type Align = "left" | "right";
 
 function textClass(align: Align, extra?: string) {
-  return ["inline-field", align === "right" ? "text-right" : "", extra ?? ""]
+  return ["field", align === "right" ? "text-right" : "", extra ?? ""]
     .filter(Boolean)
     .join(" ");
 }
@@ -91,7 +91,7 @@ export function InlineTextArea({
     <textarea
       ref={ref}
       rows={minRows}
-      className={`inline-field resize-none overflow-hidden ${className}`}
+      className={`field resize-none overflow-hidden ${className}`}
       value={value}
       placeholder={placeholder}
       onChange={(e) => onChange(e.target.value)}

@@ -52,7 +52,7 @@ export default function Home() {
   // The draft is restored in an effect, so the first paint has nothing yet.
   if (!invoice || !totals) {
     return (
-      <main className="flex min-h-screen items-center justify-center text-sm text-app-muted">
+      <main className="flex min-h-screen items-center justify-center text-sm text-text-muted">
         Loading…
       </main>
     );
@@ -60,41 +60,38 @@ export default function Home() {
 
   return (
     <div className="min-h-screen">
-      <header className="no-print sticky top-0 z-20 border-b border-app-border bg-app-panel/85 backdrop-blur">
-        <div className="mx-auto flex h-14 max-w-[1100px] items-center gap-3 px-4">
-          <span className="text-[15px] font-semibold tracking-tight">Invoice</span>
+      <header className="no-print sticky top-0 z-20 border-b border-border bg-surface/90 backdrop-blur-md">
+        <div className="mx-auto flex h-14 max-w-[1180px] items-center gap-4 px-5">
+          <Brand />
 
-          <span className="hidden text-xs text-app-muted sm:inline">
-            {saveState === "saving"
-              ? "Saving…"
-              : saveState === "saved"
-                ? "Saved"
-                : ""}
+          <span
+            className="hidden text-xs text-text-faint transition-opacity sm:inline"
+            aria-live="polite"
+          >
+            {saveState === "saving" ? "Saving…" : saveState === "saved" ? "Saved" : ""}
           </span>
 
           <div className="ml-auto flex items-center gap-2">
-            <IconButton
-              label={theme === "dark" ? "Switch to light" : "Switch to dark"}
+            <button
+              type="button"
               onClick={toggle}
+              aria-label={theme === "dark" ? "Switch to light theme" : "Switch to dark theme"}
+              className="btn btn-outline w-[2.125rem] px-0 text-sm"
             >
               {theme === "dark" ? "☀" : "☾"}
-            </IconButton>
+            </button>
 
             <select
               value={pageSize}
               onChange={(e) => setPageSize(e.target.value as PageSize)}
               aria-label="Page size"
-              className="h-8 rounded-md border border-app-border bg-app-panel px-2 text-xs text-app-text focus:border-app-accent focus:outline-none"
+              className="h-[2.125rem] rounded-[7px] border border-border-strong bg-surface px-2 text-[13px] text-text focus:border-accent focus:outline-none"
             >
               <option value="A4">A4</option>
               <option value="Letter">Letter</option>
             </select>
 
-            <button
-              type="button"
-              onClick={reset}
-              className="hidden h-8 rounded-md px-2 text-xs text-app-muted transition hover:text-app-text sm:block"
-            >
+            <button type="button" onClick={reset} className="btn btn-ghost hidden sm:inline-flex">
               Clear
             </button>
 
@@ -102,21 +99,16 @@ export default function Home() {
               type="button"
               onClick={() => setPreview((v) => !v)}
               aria-pressed={preview}
-              className={[
-                "h-8 rounded-md border px-3 text-xs font-medium transition",
-                preview
-                  ? "border-app-accent bg-app-accent text-app-accent-text"
-                  : "border-app-border text-app-text hover:border-app-muted",
-              ].join(" ")}
+              className="btn btn-outline"
             >
-              {preview ? "Edit" : "Preview"}
+              {preview ? "Keep editing" : "Preview"}
             </button>
 
             <button
               type="button"
               onClick={handleDownload}
               disabled={downloading}
-              className="h-8 rounded-md bg-app-accent px-3.5 text-xs font-semibold text-app-accent-text transition hover:opacity-90 disabled:opacity-50"
+              className="btn btn-primary"
             >
               {downloading ? "Generating…" : "Download PDF"}
             </button>
@@ -124,52 +116,58 @@ export default function Home() {
         </div>
 
         {error && (
-          <div className="border-t border-red-300/40 bg-red-500/10 px-4 py-2 text-xs text-red-500">
+          <div
+            role="alert"
+            className="border-t px-5 py-2 text-[13px]"
+            style={{
+              background: "var(--danger-soft)",
+              borderColor: "var(--danger)",
+              color: "var(--danger)",
+            }}
+          >
             {error}
           </div>
         )}
       </header>
 
-      <main className="px-4 py-8 sm:py-12">
-        <InvoiceDocument
-          invoice={invoice}
-          totals={totals}
-          editable={!preview}
-          onUpdate={update}
-          onUpdateItem={updateItem}
-          onAddItem={addItem}
-          onRemoveItem={removeItem}
-          onMoveItem={moveItem}
-        />
+      <main className="px-4 pb-20 pt-7 sm:pt-10">
+        <div
+          className="mx-auto w-full max-w-[860px] rounded-xl"
+          style={{ boxShadow: "var(--shadow-sheet)" }}
+        >
+          <InvoiceDocument
+            invoice={invoice}
+            totals={totals}
+            editable={!preview}
+            onUpdate={update}
+            onUpdateItem={updateItem}
+            onAddItem={addItem}
+            onRemoveItem={removeItem}
+            onMoveItem={moveItem}
+          />
+        </div>
 
-        <p className="no-print mx-auto mt-5 max-w-[820px] text-center text-xs text-app-muted">
+        <p className="no-print mx-auto mt-5 max-w-[860px] text-center text-xs text-text-faint">
           {preview
-            ? "This is exactly how the PDF will look."
-            : "Click any field to edit it."}
+            ? "This is exactly how your PDF will look."
+            : "Click any field on the invoice to edit it. Nothing is sent anywhere until you download."}
         </p>
       </main>
     </div>
   );
 }
 
-function IconButton({
-  children,
-  label,
-  onClick,
-}: {
-  children: React.ReactNode;
-  label: string;
-  onClick: () => void;
-}) {
+function Brand() {
   return (
-    <button
-      type="button"
-      aria-label={label}
-      title={label}
-      onClick={onClick}
-      className="flex h-8 w-8 items-center justify-center rounded-md border border-app-border text-sm text-app-text transition hover:border-app-muted"
-    >
-      {children}
-    </button>
+    <a href="/" className="flex items-center gap-2.5">
+      <span
+        className="flex h-7 w-7 items-center justify-center rounded-[7px] text-[13px] font-bold"
+        style={{ background: "var(--accent)", color: "var(--accent-text)" }}
+        aria-hidden
+      >
+        ₨
+      </span>
+      <span className="text-[15px] font-semibold tracking-[-0.01em]">Invoicely</span>
+    </a>
   );
 }
