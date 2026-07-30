@@ -2,6 +2,8 @@
 
 import Link from "next/link";
 
+import { useTheme } from "@/lib/useTheme";
+
 /**
  * Top navigation.
  *
@@ -9,6 +11,8 @@ import Link from "next/link";
  * tokens rather than the themed app palette.
  */
 export function SiteHeader() {
+  const { theme, toggle } = useTheme();
+
   return (
     <header className="relative z-10">
       <div className="mx-auto flex h-[60px] max-w-[1180px] items-center gap-8 px-5">
@@ -24,6 +28,18 @@ export function SiteHeader() {
         </nav>
 
         <div className="ml-auto flex items-center gap-2.5">
+          <button
+            type="button"
+            onClick={toggle}
+            aria-label={
+              theme === "dark" ? "Switch to light theme" : "Switch to dark theme"
+            }
+            title={theme === "dark" ? "Light theme" : "Dark theme"}
+            className="neon-outline flex h-[34px] w-[34px] items-center justify-center rounded-full text-sm"
+          >
+            {theme === "dark" ? "☀" : "☾"}
+          </button>
+
           <Link
             href="/login"
             className="neon-link hidden px-2 py-1.5 sm:inline-block"

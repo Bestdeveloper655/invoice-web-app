@@ -33,6 +33,11 @@
   --ring: rgba(79, 70, 201, 0.28);
   --shadow-sheet: 0 1px 2px rgba(28, 25, 23, 0.04),
     0 12px 32px -8px rgba(28, 25, 23, 0.10);
+
+  /* Carries the neon band's violet a little way down the page so the hero and
+     the body read as one surface rather than two stacked blocks. Lighter here,
+     since it has to resolve into an off-white background. */
+  --band-fade: rgba(86, 44, 150, 0.22);
 }
 
 .dark {
@@ -55,6 +60,8 @@
 
   --ring: rgba(139, 130, 245, 0.30);
   --shadow-sheet: 0 1px 2px rgba(0, 0, 0, 0.4), 0 16px 40px -12px rgba(0, 0, 0, 0.6);
+
+  --band-fade: rgba(46, 20, 88, 0.95);
 }
 
 @theme inline {
@@ -239,6 +246,21 @@ body {
   opacity: 0.035;
   pointer-events: none;
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+
+/*
+ * Fades the band's colour into the page background over ~420px, so there is no
+ * hard seam where the hero ends. Painted as a background layer rather than an
+ * overlay, which keeps it out of the sticky toolbar's stacking context.
+ */
+.band-fade {
+  background-color: var(--bg);
+  background-image: linear-gradient(
+    to bottom,
+    var(--band-fade) 0%,
+    transparent 420px
+  );
+  background-repeat: no-repeat;
 }
 
 .neon-display {

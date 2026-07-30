@@ -4,12 +4,12 @@ import { useMemo, useRef, useState } from "react";
 
 import { Hero } from "@/components/Hero";
 import { InvoiceDocument } from "@/components/InvoiceDocument";
+import { SheetControls } from "@/components/SheetControls";
 import { Logo, SiteHeader } from "@/components/SiteHeader";
 import { ApiError, downloadPdf } from "@/lib/api";
 import { computeTotals } from "@/lib/invoice/totals";
 import type { PageSize } from "@/lib/invoice/types";
 import { useInvoice } from "@/lib/useInvoice";
-import { useTheme } from "@/lib/useTheme";
 
 export default function Home() {
   const {
@@ -23,7 +23,6 @@ export default function Home() {
     reset,
   } = useInvoice();
 
-  const { theme, toggle } = useTheme();
   const [preview, setPreview] = useState(false);
   const [pageSize, setPageSize] = useState<PageSize>("A4");
   const [downloading, setDownloading] = useState(false);
@@ -76,13 +75,13 @@ export default function Home() {
         />
       </div>
 
-      <section id="invoice" ref={sheetRef} className="scroll-mt-4">
-        {/* Toolbar. Sticky so Download stays reachable however far you scroll. */}
-        <div className="no-print sticky top-0 z-20 border-b border-border bg-surface/92 backdrop-blur-md">
-          {/* Wraps rather than fixes its height: at ~400px the control row is
-              wider than the viewport, and a fixed-height flex row would push
-              Download off-screen instead of onto a second line. */}
-          <div className="mx-auto flex min-h-14 max-w-[1180px] flex-wrap items-center gap-x-3 gap-y-2 px-4 py-2 sm:px-5">
+      {/* band-fade carries the hero's violet down over ~420px so there is no
+          hard seam between the band and the page. */}
+      <section id="invoice" ref={sheetRef} className="band-fade scroll-mt-4">
+        {/* Only the two actions you use repeatedly. Sticky, so Download stays
+            reachable however far down the invoice you are. */}
+        <div className="no-print sticky top-0 z-20 border-b border-border bg-surface/80 backdrop-blur-md">
+          <div className="mx-auto flex min-h-14 max-w-[1180px] items-center gap-3 px-4 py-2 sm:px-5">
             <div className="hidden items-center gap-3 sm:flex">
               <span className="text-[13px] font-medium text-text">Your invoice</span>
               <span className="text-xs text-text-faint" aria-live="polite">
@@ -94,36 +93,7 @@ export default function Home() {
               </span>
             </div>
 
-            <div className="flex w-full flex-wrap items-center gap-2 sm:ml-auto sm:w-auto sm:flex-nowrap">
-              <button
-                type="button"
-                onClick={toggle}
-                aria-label={
-                  theme === "dark" ? "Switch to light theme" : "Switch to dark theme"
-                }
-                className="btn btn-outline w-[2.125rem] px-0 text-sm"
-              >
-                {theme === "dark" ? "☀" : "☾"}
-              </button>
-
-              <select
-                value={pageSize}
-                onChange={(e) => setPageSize(e.target.value as PageSize)}
-                aria-label="Page size"
-                className="h-[2.125rem] rounded-[7px] border border-border-strong bg-surface px-2 text-[13px] text-text focus:border-accent focus:outline-none"
-              >
-                <option value="A4">A4</option>
-                <option value="Letter">Letter</option>
-              </select>
-
-              <button
-                type="button"
-                onClick={reset}
-                className="btn btn-ghost hidden sm:inline-flex"
-              >
-                Clear
-              </button>
-
+            <div className="flex w-full items-center gap-2 sm:ml-auto sm:w-auto">
               <button
                 type="button"
                 onClick={() => setPreview((v) => !v)}
@@ -137,9 +107,7 @@ export default function Home() {
                 type="button"
                 onClick={handleDownload}
                 disabled={downloading || !invoice}
-                /* Full width on its own row below sm — the control row is too
-                   narrow to fit it inline on a phone. */
-                className="btn neon-cta w-full rounded-full font-semibold sm:w-auto"
+                className="btn neon-cta ml-auto rounded-full font-semibold sm:ml-0"
               >
                 {downloading ? "Generating…" : "Download PDF"}
               </button>
@@ -165,29 +133,38 @@ export default function Home() {
           {!invoice || !totals ? (
             <p className="py-20 text-center text-sm text-text-muted">Loading…</p>
           ) : (
-            <>
-              <div
-                className="mx-auto w-full max-w-[860px] rounded-xl"
-                style={{ boxShadow: "var(--shadow-sheet)" }}
-              >
-                <InvoiceDocument
-                  invoice={invoice}
-                  totals={totals}
-                  editable={!preview}
-                  onUpdate={update}
-                  onUpdateItem={updateItem}
-                  onAddItem={addItem}
-                  onRemoveItem={removeItem}
-                  onMoveItem={moveItem}
+            <div className="mx-auto flex max-w-[1120px] flex-col gap-5 lg:flex-row lg:items-start lg:gap-7">
+              {/* Controls come first in the DOM on narrow screens so they sit
+                  above the sheet, and move to the right of it on wide ones. */}
+              <aside className="no-print order-1 w-full lg:order-2 lg:sticky lg:top-[4.75rem] lg:w-[230px] lg:shrink-0">
+                <SheetControls
+                  pageSize={pageSize}
+                  onPageSize={setPageSize}
+                  onClear={reset}
                 />
-              </div>
+              </aside>
 
-              <p className="no-print mx-auto mt-5 max-w-[860px] text-center text-xs text-text-faint">
-                {preview
-                  ? "This is exactly how your PDF will look."
-                  : "Click any field on the invoice to edit it."}
-              </p>
-            </>
+              <div className="order-2 min-w-0 flex-1 lg:order-1">
+                <div className="rounded-xl" style={{ boxShadow: "var(--shadow-sheet)" }}>
+                  <InvoiceDocument
+                    invoice={invoice}
+                    totals={totals}
+                    editable={!preview}
+                    onUpdate={update}
+                    onUpdateItem={updateItem}
+                    onAddItem={addItem}
+                    onRemoveItem={removeItem}
+                    onMoveItem={moveItem}
+                  />
+                </div>
+
+                <p className="no-print mt-5 text-center text-xs text-text-faint">
+                  {preview
+                    ? "This is exactly how your PDF will look."
+                    : "Click any field on the invoice to edit it."}
+                </p>
+              </div>
+            </div>
           )}
         </div>
       </section>
