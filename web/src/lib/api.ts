@@ -1,6 +1,7 @@
 import { toApiPayload, type Invoice, type PageSize, type Totals } from "./invoice/types";
 
-const API_BASE = process.env.NEXT_PUBLIC_API_BASE ?? "http://localhost:8000";
+// Same-origin by default: /api is proxied to the API by next.config.ts.
+const API_BASE = process.env.NEXT_PUBLIC_API_BASE ?? "/api";
 
 export class ApiError extends Error {
   constructor(
@@ -25,6 +26,7 @@ export async function downloadPdf(
 ): Promise<void> {
   const response = await fetch(`${API_BASE}/render`, {
     method: "POST",
+    credentials: "include",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(toApiPayload(invoice, pageSize)),
   });
@@ -49,6 +51,7 @@ export async function downloadPdf(
 export async function fetchTotals(invoice: Invoice): Promise<Totals> {
   const response = await fetch(`${API_BASE}/totals`, {
     method: "POST",
+    credentials: "include",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(toApiPayload(invoice, "A4")),
   });
