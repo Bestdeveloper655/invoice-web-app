@@ -70,9 +70,19 @@ class Settings(BaseSettings):
     # to flood someone's inbox or fill the token table.
     reset_resend_seconds: int = 60
 
-    # "console" writes the link to the server log; there is no email provider
-    # wired up yet. See app/services/mailer.py.
-    mail_backend: str = "console"
+    # Leave unset and the backend follows the credentials: SendGrid once a key
+    # and sender are configured, console until then. Set it explicitly to
+    # "console" to keep mail off the wire even with a key present — useful in
+    # staging, where real reset emails to real addresses are rarely wanted.
+    mail_backend: str = ""
+
+    sendgrid_api_key: str = ""
+    # Must be a verified sender in SendGrid — Single Sender Verification or a
+    # domain you have authenticated. An unverified address is refused with a
+    # 403 no matter how valid the key is.
+    default_from_email: str = ""
+    default_from_name: str = "AI Invoice Generator"
+    mail_timeout_seconds: float = 10.0
 
     @field_validator("database_url")
     @classmethod
@@ -82,6 +92,15 @@ class Settings(BaseSettings):
     @property
     def database_configured(self) -> bool:
         return bool(self.database_url)
+
+    @property
+    def resolved_mail_backend(self) -> str:
+        """Which backend actually runs. Never read `mail_backend` directly."""
+        if self.mail_backend:
+            return self.mail_backend
+        if self.sendgrid_api_key and self.default_from_email:
+            return "sendgrid"
+        return "console"
 
 
 settings = Settings()

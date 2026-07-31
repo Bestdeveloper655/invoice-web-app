@@ -3,7 +3,7 @@ from __future__ import annotations
 import logging
 from datetime import UTC, datetime, timedelta
 
-from fastapi import APIRouter, HTTPException, Response, status
+from fastapi import APIRouter, BackgroundTasks, HTTPException, Response, status
 from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -111,7 +111,9 @@ async def logout(response: Response) -> None:
 
 
 @router.post("/forgot-password", status_code=status.HTTP_202_ACCEPTED)
-async def forgot_password(body: ForgotPasswordRequest, session: SessionDep) -> dict:
+async def forgot_password(
+    body: ForgotPasswordRequest, background: BackgroundTasks, session: SessionDep
+) -> dict:
     """Start a reset.
 
     Always reports the same thing, whether or not the address is registered.
@@ -123,7 +125,7 @@ async def forgot_password(body: ForgotPasswordRequest, session: SessionDep) -> d
     user = await session.scalar(select(User).where(User.email == email))
 
     if user is not None and user.password_hash is not None:
-        await _issue_reset(session, user)
+        await _issue_reset(session, user, background)
 
     # Note the two cases that fall through silently: no such account, and an
     # account that signs in with Google and has no password to reset. Neither
@@ -131,7 +133,9 @@ async def forgot_password(body: ForgotPasswordRequest, session: SessionDep) -> d
     return {"detail": "If that address has an account, a reset link is on its way."}
 
 
-async def _issue_reset(session: AsyncSession, user: User) -> None:
+async def _issue_reset(
+    session: AsyncSession, user: User, background: BackgroundTasks
+) -> None:
     now = datetime.now(UTC)
 
     recent = await session.scalar(
@@ -157,12 +161,13 @@ async def _issue_reset(session: AsyncSession, user: User) -> None:
         )
     )
 
-    try:
-        send_password_reset(to=user.email, name=user.name, token=token)
-    except Exception:
-        # A delivery failure must not 500 — that would tell the caller this
-        # address exists. Log it and let the response look like every other.
-        logger.exception("Failed to send password reset to user %s", user.id)
+    # Send after the response, not before it. Waiting on SendGrid would add its
+    # round trip only to the branch where the account exists, and a reply that
+    # is reliably slower for real addresses is an enumeration oracle of its own
+    # — the thing this endpoint's identical wording is there to prevent.
+    background.add_task(
+        send_password_reset, to=user.email, name=user.name, token=token
+    )
 
 
 @router.get("/reset-password", response_model=ResetTokenStatus)
