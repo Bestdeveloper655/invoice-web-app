@@ -8,6 +8,7 @@ invoices.
 
 from __future__ import annotations
 
+from datetime import timedelta
 from typing import Annotated
 
 from fastapi import Cookie, Depends, Header, HTTPException, status
@@ -39,10 +40,24 @@ async def optional_user(
     token = _token_from(invoice_session, authorization)
     if not token:
         return None
-    user_id = decode_access_token(token)
-    if user_id is None:
+    claims = decode_access_token(token)
+    if claims is None:
         return None
-    return await session.get(User, user_id)
+    user = await session.get(User, claims.user_id)
+    if user is None:
+        return None
+
+    # Reject anything issued before the password last changed. Without this a
+    # reset locks nobody out: whoever prompted the reset keeps their session
+    # until the token expires on its own.
+    #
+    # The second of slack absorbs the truncation between the JWT's whole-second
+    # `iat` and the microsecond timestamp in Postgres, which would otherwise
+    # log a user out of the very session they just reset into.
+    changed_at = user.password_changed_at
+    if changed_at is not None and claims.issued_at < changed_at - timedelta(seconds=1):
+        return None
+    return user
 
 
 async def current_user(

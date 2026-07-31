@@ -57,6 +57,23 @@ class Settings(BaseSettings):
     cookie_secure: bool = False
     cookie_domain: str | None = None
 
+    # Where the app is served, used to build the link in a reset email. It has
+    # to be configured rather than read off the request: trusting the Host
+    # header lets an attacker point the link at their own server.
+    app_base_url: str = "http://localhost:3000"
+
+    # Short on purpose. A reset link is a bearer credential sitting in an inbox,
+    # so its useful life should be about as long as it takes to read the mail.
+    reset_token_ttl_minutes: int = 60
+
+    # Ignore repeat requests inside this window, so the endpoint can't be used
+    # to flood someone's inbox or fill the token table.
+    reset_resend_seconds: int = 60
+
+    # "console" writes the link to the server log; there is no email provider
+    # wired up yet. See app/services/mailer.py.
+    mail_backend: str = "console"
+
     @field_validator("database_url")
     @classmethod
     def _normalize(cls, v: str) -> str:

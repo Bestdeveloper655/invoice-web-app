@@ -59,6 +59,14 @@ class User(Base):
     password_hash: Mapped[str | None] = mapped_column(String(255), default=None)
     auth_provider: Mapped[str] = mapped_column(String(20), default="password")
 
+    # Sessions are JWTs, which can't be revoked once handed out. Comparing a
+    # token's issue time against this is what makes a password reset actually
+    # end the sessions that were open when the account was compromised.
+    # Null means the password has never been changed, so nothing to reject.
+    password_changed_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), default=None
+    )
+
     # Kept even though billing is out of scope this phase, so gating and the
     # admin dashboard have something to read without a later migration.
     plan: Mapped[str] = mapped_column(String(20), default="free")

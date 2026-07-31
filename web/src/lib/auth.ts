@@ -58,6 +58,36 @@ export function logout(): Promise<void> {
   return request<void>("/auth/logout", { method: "POST" });
 }
 
+/**
+ * Ask for a reset link.
+ *
+ * Succeeds whether or not the address has an account — the server refuses to
+ * say, so that this can't be used to test which addresses are registered. The
+ * UI must show the same confirmation either way.
+ */
+export function forgotPassword(body: { email: string }): Promise<{ detail: string }> {
+  return request("/auth/forgot-password", {
+    method: "POST",
+    body: JSON.stringify(body),
+  });
+}
+
+/** Whether a reset link is still usable, checked before showing the form. */
+export function checkResetToken(token: string): Promise<{ valid: boolean }> {
+  return request(`/auth/reset-password?token=${encodeURIComponent(token)}`);
+}
+
+/** Set the new password. Returns the user — the server signs them in. */
+export function resetPassword(body: {
+  token: string;
+  password: string;
+}): Promise<User> {
+  return request<User>("/auth/reset-password", {
+    method: "POST",
+    body: JSON.stringify(body),
+  });
+}
+
 /** The signed-in user, or null. A 401 here is the expected guest case. */
 export async function fetchMe(): Promise<User | null> {
   try {

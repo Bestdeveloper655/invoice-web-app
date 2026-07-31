@@ -6,6 +6,7 @@ against the real database.
 """
 
 import uuid
+from datetime import UTC, datetime, timedelta
 
 from app.auth.security import (
     create_access_token,
@@ -45,7 +46,33 @@ def test_verify_rejects_garbage_hash():
 
 def test_token_round_trip():
     user_id = uuid.uuid4()
-    assert decode_access_token(create_access_token(user_id)) == user_id
+    claims = decode_access_token(create_access_token(user_id))
+    assert claims is not None
+    assert claims.user_id == user_id
+
+
+def test_token_reports_when_it_was_issued():
+    """`issued_at` is what lets a password reset invalidate open sessions, so
+    it has to survive the round trip and be timezone-aware."""
+    before = datetime.now(UTC)
+    claims = decode_access_token(create_access_token(uuid.uuid4()))
+    assert claims is not None
+    assert claims.issued_at.tzinfo is not None
+    # Whole-second `iat` can round down below `before`; a second covers it.
+    assert before - timedelta(seconds=1) <= claims.issued_at <= datetime.now(UTC)
+
+
+def test_token_without_issued_at_is_rejected():
+    """A token missing `iat` can't be checked against `password_changed_at`,
+    so it must not be treated as a valid session."""
+    import jwt
+
+    from app.config import settings
+
+    forged = jwt.encode(
+        {"sub": str(uuid.uuid4())}, settings.jwt_secret, algorithm="HS256"
+    )
+    assert decode_access_token(forged) is None
 
 
 def test_tampered_token_is_rejected():

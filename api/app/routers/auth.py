@@ -1,23 +1,35 @@
 from __future__ import annotations
 
+import logging
+from datetime import UTC, datetime, timedelta
+
 from fastapi import APIRouter, HTTPException, Response, status
-from sqlalchemy import select
+from sqlalchemy import select, update
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.auth.deps import CurrentUser, SessionDep
 from app.auth.security import (
     create_access_token,
     hash_password,
+    hash_reset_token,
     needs_rehash,
+    new_reset_token,
     verify_password,
 )
 from app.config import settings
-from app.models import User
+from app.models import PasswordResetToken, User
 from app.schemas.auth import (
+    ForgotPasswordRequest,
     LoginRequest,
+    ResetPasswordRequest,
+    ResetTokenStatus,
     SignupRequest,
     UpdateProfileRequest,
     UserOut,
 )
+from app.services.mailer import send_password_reset
+
+logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/auth", tags=["auth"])
 
@@ -96,6 +108,134 @@ async def logout(response: Response) -> None:
         samesite="lax",
         secure=settings.cookie_secure,
     )
+
+
+@router.post("/forgot-password", status_code=status.HTTP_202_ACCEPTED)
+async def forgot_password(body: ForgotPasswordRequest, session: SessionDep) -> dict:
+    """Start a reset.
+
+    Always reports the same thing, whether or not the address is registered.
+    Anything else turns this into a way to ask "does this person have an
+    account here?" — and that is worth protecting even on an invoice tool,
+    because people reuse addresses across services.
+    """
+    email = body.email.lower()
+    user = await session.scalar(select(User).where(User.email == email))
+
+    if user is not None and user.password_hash is not None:
+        await _issue_reset(session, user)
+
+    # Note the two cases that fall through silently: no such account, and an
+    # account that signs in with Google and has no password to reset. Neither
+    # is told apart from success by the caller.
+    return {"detail": "If that address has an account, a reset link is on its way."}
+
+
+async def _issue_reset(session: AsyncSession, user: User) -> None:
+    now = datetime.now(UTC)
+
+    recent = await session.scalar(
+        select(PasswordResetToken).where(
+            PasswordResetToken.user_id == user.id,
+            PasswordResetToken.used_at.is_(None),
+            PasswordResetToken.created_at
+            > now - timedelta(seconds=settings.reset_resend_seconds),
+        )
+    )
+    if recent is not None:
+        # Already sent one moments ago. Silently do nothing rather than mail
+        # them again — repeated requests must not become an inbox flood, and
+        # the caller can't tell the difference anyway.
+        return
+
+    token, token_hash = new_reset_token()
+    session.add(
+        PasswordResetToken(
+            user_id=user.id,
+            token_hash=token_hash,
+            expires_at=now + timedelta(minutes=settings.reset_token_ttl_minutes),
+        )
+    )
+
+    try:
+        send_password_reset(to=user.email, name=user.name, token=token)
+    except Exception:
+        # A delivery failure must not 500 — that would tell the caller this
+        # address exists. Log it and let the response look like every other.
+        logger.exception("Failed to send password reset to user %s", user.id)
+
+
+@router.get("/reset-password", response_model=ResetTokenStatus)
+async def check_reset_token(token: str, session: SessionDep):
+    """Whether a link is still good, so the page can say 'this link expired'
+    up front instead of after the user has typed a new password twice."""
+    return ResetTokenStatus(valid=await _live_token(session, token) is not None)
+
+
+@router.post("/reset-password", response_model=UserOut)
+async def reset_password(
+    body: ResetPasswordRequest, response: Response, session: SessionDep
+):
+    row = await _live_token(session, body.token)
+    if row is None:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="That reset link is invalid or has expired. Request a new one.",
+        )
+
+    user = await session.get(User, row.user_id)
+    if user is None:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="That reset link is invalid or has expired. Request a new one.",
+        )
+
+    now = datetime.now(UTC)
+    user.password_hash = hash_password(body.password)
+    # Every session opened before this moment stops working — see optional_user.
+    # This is the point of the whole flow: whoever caused the reset is out.
+    user.password_changed_at = now
+    row.used_at = now
+
+    # Burn every other outstanding link too. Two requests in one inbox means
+    # two working links, and only one of them was just used.
+    await session.execute(
+        update(PasswordResetToken)
+        .where(
+            PasswordResetToken.user_id == user.id,
+            PasswordResetToken.used_at.is_(None),
+        )
+        .values(used_at=now)
+    )
+
+    # Sign them in. They proved control of the inbox and just chose the
+    # password; sending them to a login form to type it again adds nothing.
+    await session.flush()
+    _set_session_cookie(response, user)
+    return user
+
+
+async def _live_token(session: AsyncSession, token: str) -> PasswordResetToken | None:
+    """Look a token up by hash. Unused and unexpired, or nothing.
+
+    The lookup is by hash because that is all the database holds — a dump of
+    this table can't be used to reset anyone's password.
+    """
+    if not token:
+        return None
+    row = await session.scalar(
+        select(PasswordResetToken).where(
+            PasswordResetToken.token_hash == hash_reset_token(token)
+        )
+    )
+    if row is None or row.used_at is not None:
+        return None
+    # Postgres hands these back timezone-aware; be defensive in case a future
+    # backend doesn't, since comparing naive to aware raises rather than fails.
+    expires_at = row.expires_at
+    if expires_at.tzinfo is None:
+        expires_at = expires_at.replace(tzinfo=UTC)
+    return None if expires_at <= datetime.now(UTC) else row
 
 
 @router.get("/me", response_model=UserOut)

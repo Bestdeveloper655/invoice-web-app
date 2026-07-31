@@ -11,6 +11,7 @@ import hashlib
 import secrets
 import uuid
 from datetime import UTC, datetime, timedelta
+from typing import NamedTuple
 
 import jwt
 from argon2 import PasswordHasher
@@ -57,14 +58,28 @@ def create_access_token(user_id: uuid.UUID) -> str:
     return jwt.encode(payload, settings.jwt_secret, algorithm=settings.jwt_algorithm)
 
 
-def decode_access_token(token: str) -> uuid.UUID | None:
-    """Return the user id, or None if the token is invalid or expired."""
+class TokenClaims(NamedTuple):
+    user_id: uuid.UUID
+    issued_at: datetime
+
+
+def decode_access_token(token: str) -> TokenClaims | None:
+    """Return the token's claims, or None if it is invalid or expired.
+
+    `issued_at` comes back because expiry alone is not enough to end a session.
+    A JWT is self-contained, so the only way to reject one already in the wild
+    is to compare when it was issued against something on the user — see
+    `password_changed_at`.
+    """
     try:
         payload = jwt.decode(
             token, settings.jwt_secret, algorithms=[settings.jwt_algorithm]
         )
-        return uuid.UUID(payload["sub"])
-    except (jwt.InvalidTokenError, KeyError, ValueError):
+        return TokenClaims(
+            user_id=uuid.UUID(payload["sub"]),
+            issued_at=datetime.fromtimestamp(payload["iat"], tz=UTC),
+        )
+    except (jwt.InvalidTokenError, KeyError, ValueError, TypeError, OSError):
         return None
 
 
