@@ -6,7 +6,7 @@ from playwright.async_api import async_playwright
 
 from app.config import settings
 from app.db import dispose_engine
-from app.routers import auth, pdf
+from app.routers import ai, auth, pdf
 
 
 @asynccontextmanager
@@ -40,6 +40,7 @@ app.add_middleware(
 
 app.include_router(auth.router)
 app.include_router(pdf.router)
+app.include_router(ai.router)
 
 
 @app.get("/health")

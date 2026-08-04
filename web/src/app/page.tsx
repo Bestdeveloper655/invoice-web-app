@@ -2,6 +2,7 @@
 
 import { useMemo, useRef, useState } from "react";
 
+import { AiPanel } from "@/components/AiPanel";
 import { Aurora } from "@/components/Aurora";
 import { Hero } from "@/components/Hero";
 import { InvoiceDocument } from "@/components/InvoiceDocument";
@@ -24,6 +25,7 @@ export default function Home() {
     removeItem,
     moveItem,
     reset,
+    applyExtracted,
   } = useInvoice();
 
   const [preview, setPreview] = useState(false);
@@ -113,7 +115,9 @@ export default function Home() {
                   that there is not enough width for both, so the Preview button
                   swaps between them instead. */}
               <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_minmax(0,760px)] xl:items-start">
-                <div className={preview ? "hidden xl:block" : ""}>
+                <div className={[preview ? "hidden xl:block" : "", "space-y-5"].join(" ")}>
+                  <AiPanel onExtracted={(r) => applyExtracted(r.invoice)} />
+
                   <InvoiceForm
                     invoice={invoice}
                     totals={totals}

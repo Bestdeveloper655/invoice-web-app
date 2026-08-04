@@ -79,6 +79,21 @@ class Settings(BaseSettings):
     login_max_per_email: int = 8
     login_max_per_ip: int = 30
 
+    # AI extraction. Empty key disables the feature rather than failing at
+    # request time — the endpoints report it as unconfigured.
+    anthropic_api_key: str = ""
+    ai_model: str = "claude-opus-5"
+    # Generous: an invoice with many line items still fits, and the response is
+    # schema-constrained so there is nothing to pad.
+    ai_max_tokens: int = 8_000
+    ai_timeout_seconds: float = 120.0
+    # Free-tier extractions per user per calendar month. Without a ceiling one
+    # person re-uploading a large PDF is the whole bill.
+    ai_monthly_quota: int = 20
+    # Uploads are read fully into memory and base64'd for the API, so this caps
+    # memory per request as much as it caps cost.
+    ai_max_upload_bytes: int = 8 * 1024 * 1024
+
     # How many reverse proxies sit in front of the app. 0 means take the
     # client address from the socket. Behind one proxy set 1, and so on.
     #
