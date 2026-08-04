@@ -3,11 +3,24 @@ from __future__ import annotations
 import logging
 from datetime import UTC, datetime, timedelta
 
-from fastapi import APIRouter, BackgroundTasks, HTTPException, Response, status
+from fastapi import (
+    APIRouter,
+    BackgroundTasks,
+    HTTPException,
+    Request,
+    Response,
+    status,
+)
 from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.auth.deps import CurrentUser, SessionDep
+from app.auth.rate_limit import (
+    clear_failures,
+    client_ip,
+    enforce_login_limit,
+    record_attempt,
+)
 from app.auth.security import (
     create_access_token,
     hash_password,
@@ -78,12 +91,23 @@ async def signup(body: SignupRequest, response: Response, session: SessionDep):
 
 
 @router.post("/login", response_model=UserOut)
-async def login(body: LoginRequest, response: Response, session: SessionDep):
-    user = await session.scalar(select(User).where(User.email == body.email.lower()))
+async def login(
+    body: LoginRequest, request: Request, response: Response, session: SessionDep
+):
+    email = body.email.lower()
+    ip = client_ip(request)
+    await enforce_login_limit(session, email=email, ip=ip)
+
+    user = await session.scalar(select(User).where(User.email == email))
 
     # Verify even when the user is missing, so a wrong email and a wrong
     # password take the same time and can't be told apart by timing.
     if not verify_password(body.password, user.password_hash if user else None):
+        await record_attempt(session, email=email, ip=ip, succeeded=False)
+        # Commit the attempt even though the request fails. Raising rolls the
+        # session back, and a failure the limiter never sees is a failure it
+        # cannot count — the whole limit would be unenforceable.
+        await session.commit()
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Incorrect email or password",
@@ -93,6 +117,9 @@ async def login(body: LoginRequest, response: Response, session: SessionDep):
     # Transparently upgrade the stored hash if argon2's parameters have changed.
     if user.password_hash and needs_rehash(user.password_hash):
         user.password_hash = hash_password(body.password)
+
+    await record_attempt(session, email=email, ip=ip, succeeded=True)
+    await clear_failures(session, email=email)
 
     _set_session_cookie(response, user)
     return user

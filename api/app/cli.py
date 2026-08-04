@@ -1,0 +1,97 @@
+"""Operator commands.
+
+    python -m app.cli list-admins
+    python -m app.cli make-admin you@example.com
+    python -m app.cli revoke-admin them@example.com
+
+Admin rights are granted here rather than over HTTP on purpose. The first
+admin has to come from somewhere, and every web-facing way of minting one —
+a signup flag, a shared secret, "the first account registered wins" — is a
+door that stays open afterwards. Running a command on the server proves
+database access, which an attacker with the API alone does not have.
+
+Once a first admin exists, promoting others belongs in the admin dashboard,
+behind `current_admin`.
+"""
+
+from __future__ import annotations
+
+import argparse
+import asyncio
+import sys
+
+from sqlalchemy import select
+
+from app.config import settings
+from app.db import dispose_engine, session_factory
+from app.models import User
+
+
+async def _set_admin(email: str, *, admin: bool) -> int:
+    email = email.strip().lower()
+    async with session_factory()() as session:
+        user = await session.scalar(select(User).where(User.email == email))
+        if user is None:
+            print(f"No account with email {email!r}.", file=sys.stderr)
+            print("They need to sign up first, then run this again.", file=sys.stderr)
+            return 1
+
+        if user.is_admin == admin:
+            print(f"{email} is already {'an admin' if admin else 'not an admin'}.")
+            return 0
+
+        user.is_admin = admin
+        await session.commit()
+        print(f"{email} is {'now an admin' if admin else 'no longer an admin'}.")
+        return 0
+
+
+async def _list_admins() -> int:
+    async with session_factory()() as session:
+        admins = (
+            await session.scalars(
+                select(User).where(User.is_admin.is_(True)).order_by(User.created_at)
+            )
+        ).all()
+
+    if not admins:
+        print("No admins yet. Grant the first with:")
+        print("    python -m app.cli make-admin you@example.com")
+        return 0
+
+    for user in admins:
+        print(f"{user.email:<40} {user.name or '(no name)'}")
+    return 0
+
+
+async def _run(args: argparse.Namespace) -> int:
+    if not settings.database_configured:
+        print("DATABASE_URL is not set — check api/.env.", file=sys.stderr)
+        return 2
+    try:
+        if args.command == "list-admins":
+            return await _list_admins()
+        return await _set_admin(args.email, admin=args.command == "make-admin")
+    finally:
+        # Without this asyncio complains about the connection pool at exit.
+        await dispose_engine()
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(prog="python -m app.cli")
+    sub = parser.add_subparsers(dest="command", required=True)
+
+    for name, help_text in (
+        ("make-admin", "Grant admin rights to an existing account"),
+        ("revoke-admin", "Remove admin rights from an account"),
+    ):
+        p = sub.add_parser(name, help=help_text)
+        p.add_argument("email")
+
+    sub.add_parser("list-admins", help="Show every account with admin rights")
+
+    return asyncio.run(_run(parser.parse_args()))
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

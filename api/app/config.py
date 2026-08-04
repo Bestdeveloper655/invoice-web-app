@@ -70,6 +70,24 @@ class Settings(BaseSettings):
     # to flood someone's inbox or fill the token table.
     reset_resend_seconds: int = 60
 
+    # Brute-force limits on the credential routes, counted over a rolling
+    # window. Two separate ceilings because they stop different attacks: the
+    # per-email one stops guessing at a single account, the per-IP one stops
+    # spraying one common password across many accounts, which never trips a
+    # per-account counter at all.
+    login_window_minutes: int = 15
+    login_max_per_email: int = 8
+    login_max_per_ip: int = 30
+
+    # How many reverse proxies sit in front of the app. 0 means take the
+    # client address from the socket. Behind one proxy set 1, and so on.
+    #
+    # This must match the deployment: too high and a client can spoof its way
+    # past the limiter by sending its own X-Forwarded-For, too low and every
+    # request appears to come from the proxy, so one user's failures throttle
+    # everyone.
+    trusted_proxy_hops: int = 0
+
     # Leave unset and the backend follows the credentials: SendGrid once a key
     # and sender are configured, console until then. Set it explicitly to
     # "console" to keep mail off the wire even with a key present — useful in

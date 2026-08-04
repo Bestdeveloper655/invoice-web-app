@@ -115,6 +115,35 @@ class PasswordResetToken(Base):
     created_at: Mapped[datetime] = _created_at()
 
 
+class LoginAttempt(Base):
+    """One row per credential attempt, used to throttle brute force.
+
+    In the database rather than in process memory because more than one worker
+    serves these routes, and a counter each worker keeps to itself multiplies
+    the real limit by the worker count.
+
+    Successful attempts are recorded too — they are what lets a limit reset on
+    a genuine sign-in, so someone who mistypes a few times and then gets it
+    right is not left locked out.
+    """
+
+    __tablename__ = "login_attempts"
+
+    id: Mapped[uuid.UUID] = _pk()
+    # Not a foreign key: attempts against addresses that have no account are
+    # exactly the ones worth counting.
+    email: Mapped[str] = mapped_column(String(320), index=True)
+    ip: Mapped[str] = mapped_column(String(45), index=True)  # 45 = max IPv6
+    succeeded: Mapped[bool] = mapped_column(Boolean, default=False)
+    created_at: Mapped[datetime] = _created_at()
+
+    __table_args__ = (
+        # The two lookups the limiter makes, both bounded by a time window.
+        Index("ix_login_attempts_email_created", "email", "created_at"),
+        Index("ix_login_attempts_ip_created", "ip", "created_at"),
+    )
+
+
 class Client(Base):
     """A user's customer. Never a login — see `users` for that."""
 
