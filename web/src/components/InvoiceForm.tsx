@@ -1,13 +1,12 @@
 "use client";
 
-import { useRef } from "react";
+import { useState, type ReactNode } from "react";
 
+import { LogoField, PartyFields } from "@/components/SenderFields";
 import { CURRENCIES } from "@/lib/invoice/currencies";
 import { formatAmount, lineAmount, toMajorString, toMinor } from "@/lib/invoice/money";
 import type { Adjustment, Invoice, LineItem, Party, Totals } from "@/lib/invoice/types";
-import type { SaveState } from "@/lib/useInvoice";
-
-const MAX_LOGO_BYTES = 2 * 1024 * 1024;
+import type { LocalState } from "@/lib/useInvoice";
 
 /**
  * The editing form.
@@ -20,8 +19,11 @@ const MAX_LOGO_BYTES = 2 * 1024 * 1024;
 export function InvoiceForm({
   invoice,
   totals,
-  saveState,
+  localState,
+  billToExtra,
+  onImprove,
   onUpdate,
+  onCurrency,
   onUpdateItem,
   onAddItem,
   onRemoveItem,
@@ -29,8 +31,13 @@ export function InvoiceForm({
 }: {
   invoice: Invoice;
   totals: Totals;
-  saveState: SaveState;
+  localState: LocalState;
+  /** Saved-client controls, shown above the Bill to fields. */
+  billToExtra?: ReactNode;
+  /** Rewrite a line's description with AI. Absent when AI isn't available. */
+  onImprove?: (text: string) => Promise<string>;
   onUpdate: (patch: Partial<Invoice>) => void;
+  onCurrency: (currency: string) => void;
   onUpdateItem: (id: string, patch: Partial<LineItem>) => void;
   onAddItem: () => void;
   onRemoveItem: (id: string) => void;
@@ -47,7 +54,11 @@ export function InvoiceForm({
       <div className="mb-5 flex items-center justify-between">
         <b className="text-[14.5px]">Your invoice</b>
         <span className="saved-tick" aria-live="polite">
-          {saveState === "saving" ? "Saving…" : saveState === "saved" ? "Saved" : ""}
+          {localState === "saving"
+            ? "Saving…"
+            : localState === "saved"
+              ? "Saved in this browser"
+              : ""}
         </span>
       </div>
 
@@ -75,8 +86,8 @@ export function InvoiceForm({
         </div>
       </header>
 
-      <div className="grid gap-7 lg:grid-cols-[1.15fr_0.85fr]">
-        <div>
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-6 lg:grid-cols-2">
+        <div className="min-w-0">
           <PartyFields
             label="Who is this from?"
             idPrefix="sender"
@@ -89,6 +100,7 @@ export function InvoiceForm({
               idPrefix="client"
               party={invoice.client}
               onChange={patchParty("client")}
+              extra={billToExtra}
             />
           </div>
         </div>
@@ -126,7 +138,7 @@ export function InvoiceForm({
               id="currency"
               className="input"
               value={currency}
-              onChange={(e) => onUpdate({ currency: e.target.value })}
+              onChange={(e) => onCurrency(e.target.value)}
             >
               {CURRENCIES.map((c) => (
                 <option key={c.code} value={c.code}>
@@ -140,7 +152,9 @@ export function InvoiceForm({
 
       <section className="mt-6">
         <div className="items-wrap">
-          <div className="items-head grid grid-cols-[1fr_3.5rem_5rem_5rem] gap-2.5 px-3.5 py-2.5 text-[12px] font-semibold sm:grid-cols-[1fr_5rem_6.875rem_6.875rem]">
+          <div
+            className={`items-head hidden px-3.5 py-2.5 text-[12px] font-semibold ${ROW_GRID}`}
+          >
             <span>Item</span>
             <span className="text-right">Qty</span>
             <span className="text-right">Rate</span>
@@ -148,59 +162,17 @@ export function InvoiceForm({
           </div>
 
           {invoice.items.map((item, index) => (
-            <div
+            <ItemRow
               key={item.id}
-              className="group grid grid-cols-[1fr_3.5rem_5rem_5rem] items-center gap-2.5 px-3.5 py-2.5 sm:grid-cols-[1fr_5rem_6.875rem_6.875rem]"
-              style={{ borderTop: "1px solid var(--form-panel-border)" }}
-            >
-              <input
-                className="input"
-                placeholder="Description of item or service"
-                value={item.description}
-                onChange={(e) => onUpdateItem(item.id, { description: e.target.value })}
-              />
-              <input
-                inputMode="decimal"
-                aria-label="Quantity"
-                className="input text-right tabular-nums"
-                value={item.quantity}
-                onChange={(e) => onUpdateItem(item.id, { quantity: e.target.value })}
-              />
-              <MoneyField
-                label="Rate"
-                minor={item.rate_minor}
-                currency={currency}
-                onChange={(rate_minor) => onUpdateItem(item.id, { rate_minor })}
-              />
-              <div className="flex items-center justify-end gap-1.5">
-                <span className="text-[13.5px] tabular-nums">
-                  {money(lineAmount(item.quantity, item.rate_minor))}
-                </span>
-                <div className="flex flex-col opacity-0 transition group-hover:opacity-100 group-focus-within:opacity-100">
-                  <RowButton
-                    label="Move up"
-                    disabled={index === 0}
-                    onClick={() => onMoveItem(item.id, -1)}
-                  >
-                    ↑
-                  </RowButton>
-                  <RowButton
-                    label="Move down"
-                    disabled={index === invoice.items.length - 1}
-                    onClick={() => onMoveItem(item.id, 1)}
-                  >
-                    ↓
-                  </RowButton>
-                </div>
-                <RowButton
-                  label="Remove line"
-                  onClick={() => onRemoveItem(item.id)}
-                  className="opacity-0 transition group-hover:opacity-100 group-focus-within:opacity-100"
-                >
-                  ×
-                </RowButton>
-              </div>
-            </div>
+              item={item}
+              index={index}
+              count={invoice.items.length}
+              currency={currency}
+              onImprove={onImprove}
+              onUpdate={(patch) => onUpdateItem(item.id, patch)}
+              onMove={(direction) => onMoveItem(item.id, direction)}
+              onRemove={() => onRemoveItem(item.id)}
+            />
           ))}
         </div>
 
@@ -213,8 +185,8 @@ export function InvoiceForm({
         </button>
       </section>
 
-      <div className="mt-6 grid gap-7 lg:grid-cols-[1.15fr_0.85fr]">
-        <div>
+      <div className="mt-6 grid grid-cols-[minmax(0,1fr)] gap-6 lg:grid-cols-2">
+        <div className="min-w-0">
           <label className="input-label" htmlFor="notes">
             Notes
           </label>
@@ -239,7 +211,7 @@ export function InvoiceForm({
           </div>
         </div>
 
-        <dl className="totals-card px-4 py-4 text-[13.5px]">
+        <dl className="totals-card min-w-0 px-4 py-4 text-[13.5px]">
           <TotalRow label="Subtotal" value={money(totals.subtotal_minor)} />
 
           <AdjustmentField
@@ -305,6 +277,144 @@ export function InvoiceForm({
   );
 }
 
+/** Shared by the header and the rows so their columns line up. */
+const ROW_GRID = "sm:grid sm:grid-cols-[1fr_5rem_6.875rem_6.875rem] sm:gap-2.5";
+
+/**
+ * One line item.
+ *
+ * On a phone the description takes the full width with the numbers beneath it.
+ * Four columns side by side left it about 40px, too narrow to read a word.
+ */
+function ItemRow({
+  item,
+  index,
+  count,
+  currency,
+  onImprove,
+  onUpdate,
+  onMove,
+  onRemove,
+}: {
+  item: LineItem;
+  index: number;
+  count: number;
+  currency: string;
+  onImprove?: (text: string) => Promise<string>;
+  onUpdate: (patch: Partial<LineItem>) => void;
+  onMove: (direction: -1 | 1) => void;
+  onRemove: () => void;
+}) {
+  const [improving, setImproving] = useState(false);
+  const line = `line ${index + 1}`;
+
+  async function improve() {
+    if (!onImprove) return;
+    setImproving(true);
+    try {
+      onUpdate({ description: await onImprove(item.description.trim()) });
+    } catch {
+      // The page shows the reason. The text stays as it was.
+    } finally {
+      setImproving(false);
+    }
+  }
+
+  return (
+    <div className="px-3.5 py-3" style={{ borderTop: "1px solid var(--form-panel-border)" }}>
+      <div className={`grid grid-cols-[4rem_1fr_1fr] items-end gap-2.5 sm:items-center ${ROW_GRID}`}>
+        <input
+          className="input col-span-3 sm:col-span-1"
+          aria-label={`Description, ${line}`}
+          placeholder="Description of item or service"
+          value={item.description}
+          disabled={improving}
+          onChange={(e) => onUpdate({ description: e.target.value })}
+        />
+        <Cell label="Qty">
+          <input
+            inputMode="decimal"
+            aria-label="Quantity"
+            className="input text-right tabular-nums"
+            value={item.quantity}
+            onChange={(e) => onUpdate({ quantity: e.target.value })}
+          />
+        </Cell>
+        <Cell label="Rate">
+          <MoneyField
+            label="Rate"
+            minor={item.rate_minor}
+            currency={currency}
+            onChange={(rate_minor) => onUpdate({ rate_minor })}
+          />
+        </Cell>
+        <Cell label="Amount">
+          <span className="block truncate text-right text-[13.5px] leading-[2.375rem] tabular-nums">
+            {formatAmount(lineAmount(item.quantity, item.rate_minor), currency)}
+          </span>
+        </Cell>
+      </div>
+
+      <div className="mt-1.5 flex items-center gap-1">
+        {onImprove && (
+          <button
+            type="button"
+            onClick={improve}
+            disabled={improving || !item.description.trim() || item.description.length > 500}
+            aria-label={`Improve the description on ${line} with AI`}
+            className="row-btn"
+          >
+            {improving ? "Improving…" : "✨ Improve"}
+          </button>
+        )}
+        <span className="ml-auto" />
+        <button
+          type="button"
+          onClick={() => onMove(-1)}
+          disabled={index === 0}
+          aria-label={`Move ${line} up`}
+          className="row-btn"
+        >
+          ↑
+        </button>
+        <button
+          type="button"
+          onClick={() => onMove(1)}
+          disabled={index === count - 1}
+          aria-label={`Move ${line} down`}
+          className="row-btn"
+        >
+          ↓
+        </button>
+        <button
+          type="button"
+          onClick={onRemove}
+          aria-label={`Remove ${line}`}
+          className="row-btn"
+        >
+          ×
+        </button>
+      </div>
+    </div>
+  );
+}
+
+/** A caption above a number on phones, where there is no header row. */
+function Cell({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <div className="min-w-0">
+      <span
+        aria-hidden
+        className="mb-1 block text-[11px] sm:hidden"
+        style={{ color: "var(--form-label)" }}
+      >
+        {label}
+      </span>
+      {children}
+    </div>
+  );
+}
+
 /**
  * A label to the left of its control.
  *
@@ -318,10 +428,10 @@ function MetaRow({
 }: {
   label: string;
   htmlFor: string;
-  children: React.ReactNode;
+  children: ReactNode;
 }) {
   return (
-    <div className="mb-2.5 grid grid-cols-[6.875rem_1fr] items-center gap-2.5">
+    <div className="mb-2.5 grid grid-cols-[6.25rem_minmax(0,1fr)] items-center gap-2.5">
       <label htmlFor={htmlFor} className="text-[12.5px]" style={{ color: "var(--form-label)" }}>
         {label}
       </label>
@@ -330,66 +440,14 @@ function MetaRow({
   );
 }
 
-function PartyFields({
-  label,
-  idPrefix,
-  party,
-  onChange,
-}: {
-  label: string;
-  idPrefix: string;
-  party: Party;
-  onChange: (patch: Partial<Party>) => void;
-}) {
-  return (
-    <fieldset>
-      <legend className="input-label">{label}</legend>
-      <input
-        className="input"
-        aria-label={`${label} name`}
-        placeholder="Name"
-        value={party.name}
-        onChange={(e) => onChange({ name: e.target.value })}
-      />
-      <div className="mt-2.5">
-        <textarea
-          className="input"
-          aria-label={`${label} address`}
-          placeholder="Address"
-          value={party.address}
-          onChange={(e) => onChange({ address: e.target.value })}
-        />
-      </div>
-      <div className="mt-2.5 grid gap-2.5 sm:grid-cols-3">
-        <input
-          className="input"
-          type="email"
-          id={`${idPrefix}-email`}
-          aria-label={`${label} email`}
-          placeholder="Email"
-          value={party.email}
-          onChange={(e) => onChange({ email: e.target.value })}
-        />
-        <input
-          className="input"
-          aria-label={`${label} phone`}
-          placeholder="Phone"
-          value={party.phone}
-          onChange={(e) => onChange({ phone: e.target.value })}
-        />
-        <input
-          className="input"
-          aria-label={`${label} tax number`}
-          placeholder="Tax / NTN"
-          value={party.tax_number}
-          onChange={(e) => onChange({ tax_number: e.target.value })}
-        />
-      </div>
-    </fieldset>
-  );
-}
-
-/** Shows major units, stores minor units. */
+/**
+ * Shows major units, stores minor units.
+ *
+ * While the field has focus it shows exactly what was typed. Formatting on
+ * every keystroke fights the person typing: "1" became "1.00" with the cursor
+ * at the end, so "150" was read as "1.005" and stored as 1.01. The stored
+ * amount still updates live; only the tidying-up waits for blur.
+ */
 function MoneyField({
   label,
   minor,
@@ -403,14 +461,20 @@ function MoneyField({
   onChange: (minor: number) => void;
   compact?: boolean;
 }) {
+  const [draft, setDraft] = useState<string | null>(null);
+
   return (
     <input
       inputMode="decimal"
       aria-label={label}
       className={`input text-right tabular-nums ${compact ? "h-[2rem] px-2.5" : ""}`}
       placeholder="0"
-      value={minor === 0 ? "" : toMajorString(minor, currency)}
-      onChange={(e) => onChange(toMinor(e.target.value, currency))}
+      value={draft ?? (minor === 0 ? "" : toMajorString(minor, currency))}
+      onChange={(e) => {
+        setDraft(e.target.value);
+        onChange(toMinor(e.target.value, currency));
+      }}
+      onBlur={() => setDraft(null)}
     />
   );
 }
@@ -436,9 +500,9 @@ function AdjustmentField({
 }) {
   return (
     <div className="flex items-center justify-between gap-3 py-1.5">
-      <dt className="flex items-center" style={{ color: "var(--form-label)" }}>
+      <dt className="flex flex-wrap items-center gap-x-2.5 gap-y-1" style={{ color: "var(--form-label)" }}>
         <span>{label}</span>
-        <span className="seg ml-2.5" role="group" aria-label={`${label} mode`}>
+        <span className="seg" role="group" aria-label={`${label} mode`}>
           {MODES.map((mode) => (
             <button
               key={mode.value}
@@ -495,97 +559,6 @@ function TotalRow({ label, value }: { label: string; value: string }) {
     <div className="flex items-center justify-between py-1.5">
       <dt style={{ color: "var(--form-label)" }}>{label}</dt>
       <dd className="font-semibold tabular-nums">{value}</dd>
-    </div>
-  );
-}
-
-function RowButton({
-  children,
-  label,
-  onClick,
-  disabled,
-  className = "",
-}: {
-  children: React.ReactNode;
-  label: string;
-  onClick: () => void;
-  disabled?: boolean;
-  className?: string;
-}) {
-  return (
-    <button
-      type="button"
-      aria-label={label}
-      title={label}
-      disabled={disabled}
-      onClick={onClick}
-      className={`h-4 text-[10px] leading-none transition disabled:opacity-25 ${className}`}
-      style={{ color: "var(--form-label)" }}
-    >
-      {children}
-    </button>
-  );
-}
-
-function LogoField({
-  value,
-  onChange,
-}: {
-  value: string | null;
-  onChange: (v: string | null) => void;
-}) {
-  const input = useRef<HTMLInputElement>(null);
-
-  return (
-    <div>
-      {value ? (
-        <div className="group relative inline-block">
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img
-            src={value}
-            alt="Invoice logo"
-            className="h-[86px] w-[180px] rounded-[10px] object-contain p-2"
-            style={{ border: "1px solid var(--form-border)" }}
-          />
-          <button
-            type="button"
-            onClick={() => {
-              onChange(null);
-              if (input.current) input.current.value = "";
-            }}
-            aria-label="Remove logo"
-            className="absolute -right-2 -top-2 grid h-5 w-5 place-items-center rounded-full text-[11px]"
-            style={{ background: "var(--form-focus)", color: "#fff" }}
-          >
-            ×
-          </button>
-        </div>
-      ) : (
-        <button
-          type="button"
-          onClick={() => input.current?.click()}
-          className="dashed-btn h-[86px] w-[180px] text-[13px]"
-        >
-          + Add your logo
-        </button>
-      )}
-      <input
-        ref={input}
-        type="file"
-        accept="image/png,image/jpeg"
-        className="hidden"
-        onChange={(e) => {
-          const file = e.target.files?.[0];
-          if (!file) return;
-          if (file.size > MAX_LOGO_BYTES) {
-            alert("Logo must be under 2 MB.");
-            return;
-          }
-          const reader = new FileReader();
-          reader.onload = () => onChange(String(reader.result));
-          reader.readAsDataURL(file);
-        }}
-      />
     </div>
   );
 }

@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useSyncExternalStore } from "react";
 
 export type Theme = "light" | "dark";
 
@@ -14,27 +14,30 @@ const STORAGE_KEY = "invoice:theme";
  * on every page load.
  */
 export function useTheme() {
-  const [theme, setThemeState] = useState<Theme>("light");
+  const theme = useSyncExternalStore<Theme>(subscribe, current, () => "light");
 
-  useEffect(() => {
-    setThemeState(document.documentElement.classList.contains("dark") ? "dark" : "light");
-  }, []);
-
-  const setTheme = useCallback((next: Theme) => {
+  const toggle = useCallback(() => {
+    const next: Theme = current() === "dark" ? "light" : "dark";
     document.documentElement.classList.toggle("dark", next === "dark");
     try {
       localStorage.setItem(STORAGE_KEY, next);
     } catch {
       // Private mode — the theme just won't persist.
     }
-    setThemeState(next);
   }, []);
 
-  const toggle = useCallback(() => {
-    setTheme(theme === "dark" ? "light" : "dark");
-  }, [theme, setTheme]);
+  return { theme, toggle };
+}
 
-  return { theme, setTheme, toggle };
+/** The class on <html> is the one record of which theme is showing. */
+function current(): Theme {
+  return document.documentElement.classList.contains("dark") ? "dark" : "light";
+}
+
+function subscribe(notify: () => void) {
+  const observer = new MutationObserver(notify);
+  observer.observe(document.documentElement, { attributeFilter: ["class"] });
+  return () => observer.disconnect();
 }
 
 /**

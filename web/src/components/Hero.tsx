@@ -53,7 +53,7 @@ export function Hero({
       </div>
 
       <p className="mt-6 text-[12.5px] text-text-faint">
-        Nothing leaves your browser until you download.
+        Your draft stays in this browser until you download, save, or use AI.
       </p>
     </section>
   );

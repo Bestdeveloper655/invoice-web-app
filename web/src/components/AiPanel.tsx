@@ -1,19 +1,22 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
 
 import { useAuth } from "@/components/AuthProvider";
-import { ApiError } from "@/lib/api";
+import { messageFor } from "@/lib/api";
 import {
   extractFromFile,
   extractFromText,
-  fetchAiStatus,
   type AiStatus,
   type ExtractResult,
 } from "@/lib/ai";
 
 type Props = {
+  status: AiStatus | null;
+  onRemaining: (remaining: number) => void;
+  /** Ask the server again, after a failure that may or may not have counted. */
+  onRefresh: () => void;
   onExtracted: (result: ExtractResult) => void;
 };
 
@@ -28,35 +31,15 @@ const ACCEPT = "image/jpeg,image/png,image/gif,image/webp,application/pdf";
  * look equally authoritative whether or not they were read correctly, and the
  * user has no way to tell without being told where to look.
  */
-export function AiPanel({ onExtracted }: Props) {
+export function AiPanel({ status, onRemaining, onRefresh, onExtracted }: Props) {
   const { user, loading: authLoading } = useAuth();
 
-  const [status, setStatus] = useState<AiStatus | null>(null);
   const [text, setText] = useState("");
   const [file, setFile] = useState<File | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [result, setResult] = useState<ExtractResult | null>(null);
   const fileInput = useRef<HTMLInputElement>(null);
-
-  useEffect(() => {
-    if (!user) {
-      setStatus(null);
-      return;
-    }
-    let cancelled = false;
-    fetchAiStatus()
-      .then((s) => {
-        if (!cancelled) setStatus(s);
-      })
-      .catch(() => {
-        // Status is an enhancement — if it fails the form still works and the
-        // submit will report the real problem.
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [user]);
 
   const canSubmit = !busy && (file !== null || text.trim().length > 0);
 
@@ -72,24 +55,24 @@ export function AiPanel({ onExtracted }: Props) {
         : await extractFromText(text.trim());
       setResult(extracted);
       onExtracted(extracted);
-      setStatus((s) =>
-        s ? { ...s, quota_remaining: extracted.quota_remaining } : s,
-      );
+      onRemaining(extracted.quota_remaining);
     } catch (err) {
-      setError(
-        err instanceof ApiError
-          ? err.message
-          : "Could not reach the server. Is the API running?",
-      );
-      // A failed attempt still spends quota — the server counts attempts, not
-      // successes, so retries are bounded too. Re-read it rather than assuming
-      // a decrement: the request may have failed before it was ever counted.
-      fetchAiStatus()
-        .then((s) => s && setStatus(s))
-        .catch(() => {});
+      setError(messageFor(err));
+      onRefresh();
     } finally {
       setBusy(false);
     }
+  }
+
+  function chooseFile(chosen: File | null) {
+    const limit = status?.max_upload_mb;
+    if (chosen && limit && chosen.size > limit * 1024 * 1024) {
+      clearFile();
+      setError(`That file is over ${limit} MB.`);
+      return;
+    }
+    setError(null);
+    setFile(chosen);
   }
 
   function clearFile() {
@@ -138,7 +121,8 @@ export function AiPanel({ onExtracted }: Props) {
         <Header />
         {status?.quota_remaining != null && (
           <span className="text-[12px]" style={{ color: "var(--form-label)" }}>
-            {status.quota_remaining} of {status.monthly_quota} left this month
+            {status.quota_remaining} of {status.quota}{" "}
+            {status.quota_period === "month" ? "left this month" : "free uses left"}
           </span>
         )}
       </div>
@@ -150,6 +134,7 @@ export function AiPanel({ onExtracted }: Props) {
         <textarea
           id="ai-text"
           rows={3}
+          maxLength={status?.max_text_chars}
           className="input resize-y"
           placeholder={
             file
@@ -167,9 +152,9 @@ export function AiPanel({ onExtracted }: Props) {
             type="file"
             accept={ACCEPT}
             className="sr-only"
-            onChange={(e) => setFile(e.target.files?.[0] ?? null)}
+            onChange={(e) => chooseFile(e.target.files?.[0] ?? null)}
           />
-          <label htmlFor="ai-file" className="dashed-btn cursor-pointer">
+          <label htmlFor="ai-file" className="dashed-btn cursor-pointer px-3.5 py-2 text-[13px]">
             {file ? "Choose a different file" : "Upload a receipt or PDF"}
           </label>
 
@@ -209,8 +194,9 @@ export function AiPanel({ onExtracted }: Props) {
 
       {exhausted && (
         <p className="mt-3 text-[13px]" style={{ color: "var(--danger)" }}>
-          You&apos;ve used all {status?.monthly_quota} AI extractions this month.
-          Your quota resets on the 1st.
+          {status?.quota_period === "month"
+            ? `You've used all ${status.quota} AI uses this month. The limit resets on the 1st.`
+            : `You've used all ${status?.quota} free AI uses. You can still fill in the invoice yourself.`}
         </p>
       )}
 

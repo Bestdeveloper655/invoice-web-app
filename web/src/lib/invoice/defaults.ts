@@ -1,5 +1,6 @@
 import { detectCurrency } from "./currencies";
-import type { Invoice, LineItem } from "./types";
+import { toMajorString, toMinor } from "./money";
+import type { Adjustment, Invoice, LineItem } from "./types";
 
 export function newId(): string {
   return typeof crypto !== "undefined" && crypto.randomUUID
@@ -14,7 +15,10 @@ export function blankLineItem(): LineItem {
 function isoDate(offsetDays = 0): string {
   const d = new Date();
   d.setDate(d.getDate() + offsetDays);
-  return d.toISOString().slice(0, 10);
+  // Local calendar date. toISOString() is UTC, which is still yesterday for the
+  // first hours of the day anywhere east of Greenwich.
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 }
 
 export function blankInvoice(): Invoice {
@@ -34,5 +38,30 @@ export function blankInvoice(): Invoice {
     notes: "",
     terms: "",
     logo_data_uri: null,
+  };
+}
+
+/**
+ * Change currency and keep the amounts people see.
+ *
+ * Amounts are stored in minor units, and how many of those make one unit
+ * depends on the currency. Swapping only the code would turn 150.00 USD into
+ * 15,000 JPY.
+ */
+export function withCurrency(invoice: Invoice, currency: string): Invoice {
+  if (currency === invoice.currency) return invoice;
+  const convert = (minor: number) =>
+    toMinor(toMajorString(minor, invoice.currency), currency);
+  const adjustment = (a: Adjustment): Adjustment =>
+    a.type === "flat" ? { ...a, value: String(convert(Number(a.value) || 0)) } : a;
+
+  return {
+    ...invoice,
+    currency,
+    items: invoice.items.map((i) => ({ ...i, rate_minor: convert(i.rate_minor) })),
+    tax: adjustment(invoice.tax),
+    discount: adjustment(invoice.discount),
+    shipping_minor: convert(invoice.shipping_minor),
+    amount_paid_minor: convert(invoice.amount_paid_minor),
   };
 }

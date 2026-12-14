@@ -1,61 +1,33 @@
-import { ApiError } from "./api";
+import { ApiError, download, request } from "./api";
 import type { Party } from "./invoice/types";
-
-// Same-origin by default: /api is proxied to the API by next.config.ts.
-const API_BASE = process.env.NEXT_PUBLIC_API_BASE ?? "/api";
 
 export type User = {
   id: string;
   email: string;
   name: string;
-  plan: string;
+  /** What they are entitled to right now, worked out by the server. */
+  plan: "free" | "pro";
   is_admin: boolean;
-  ai_quota_used: number;
+  /** False for an account that only signs in with Google. */
+  has_password: boolean;
   logo_data_uri: string | null;
   sender: Party;
 };
-
-/**
- * The session is an httpOnly cookie, so every call has to carry credentials.
- *
- * Through the default /api proxy these are same-origin and the browser would
- * send it anyway. It is set explicitly because NEXT_PUBLIC_API_BASE can point
- * at the API's own origin, and there fetch drops cookies unless asked — which
- * fails quietly: login succeeds, then every later request is anonymous.
- */
-async function request<T>(path: string, init?: RequestInit): Promise<T> {
-  const response = await fetch(`${API_BASE}${path}`, {
-    ...init,
-    credentials: "include",
-    headers: { "Content-Type": "application/json", ...init?.headers },
-  });
-
-  if (!response.ok) {
-    throw new ApiError(await describe(response), response.status);
-  }
-  return response.status === 204 ? (undefined as T) : response.json();
-}
 
 export function signup(body: {
   email: string;
   password: string;
   name: string;
 }): Promise<User> {
-  return request<User>("/auth/signup", {
-    method: "POST",
-    body: JSON.stringify(body),
-  });
+  return request("/auth/signup", "POST", body);
 }
 
 export function login(body: { email: string; password: string }): Promise<User> {
-  return request<User>("/auth/login", {
-    method: "POST",
-    body: JSON.stringify(body),
-  });
+  return request("/auth/login", "POST", body);
 }
 
 export function logout(): Promise<void> {
-  return request<void>("/auth/logout", { method: "POST" });
+  return request("/auth/logout", "POST");
 }
 
 /**
@@ -66,10 +38,7 @@ export function logout(): Promise<void> {
  * UI must show the same confirmation either way.
  */
 export function forgotPassword(body: { email: string }): Promise<{ detail: string }> {
-  return request("/auth/forgot-password", {
-    method: "POST",
-    body: JSON.stringify(body),
-  });
+  return request("/auth/forgot-password", "POST", body);
 }
 
 /** Whether a reset link is still usable, checked before showing the form. */
@@ -82,10 +51,7 @@ export function resetPassword(body: {
   token: string;
   password: string;
 }): Promise<User> {
-  return request<User>("/auth/reset-password", {
-    method: "POST",
-    body: JSON.stringify(body),
-  });
+  return request("/auth/reset-password", "POST", body);
 }
 
 /** The signed-in user, or null. A 401 here is the expected guest case. */
@@ -98,19 +64,26 @@ export async function fetchMe(): Promise<User | null> {
   }
 }
 
-async function describe(response: Response): Promise<string> {
-  try {
-    const body = await response.json();
-    if (typeof body?.detail === "string") return body.detail;
-    if (Array.isArray(body?.detail)) {
-      // FastAPI validation errors — surface the first failing field.
-      const first = body.detail[0];
-      const field = first?.loc?.slice(1).join(".") ?? "request";
-      return `${field}: ${first?.msg ?? "invalid"}`;
-    }
-  } catch {
-    // fall through
-  }
-  if (response.status === 0) return "Could not reach the server.";
-  return `Something went wrong (${response.status}).`;
+export function updateMe(body: {
+  name?: string;
+  sender?: Party;
+  logo_data_uri?: string | null;
+}): Promise<User> {
+  return request("/auth/me", "PATCH", body);
+}
+
+export function exportData(): Promise<void> {
+  return download("/account/export", "my-invoice-data.json");
+}
+
+/** `confirm` is the password, or the email address if there is no password. */
+export function deleteAccount(confirm: string): Promise<void> {
+  return request("/account/delete", "POST", { confirm });
+}
+
+/** Which optional features the server has credentials for. */
+export type ServerConfig = { google: boolean; email: boolean };
+
+export function fetchConfig(): Promise<ServerConfig> {
+  return request("/config");
 }

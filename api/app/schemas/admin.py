@@ -1,0 +1,51 @@
+import uuid
+from datetime import datetime
+from decimal import Decimal
+from typing import Literal
+
+from pydantic import BaseModel
+
+
+class FeatureUsage(BaseModel):
+    feature: str
+    calls: int
+    failed: int
+    cost_usd: Decimal
+
+
+class AdminStats(BaseModel):
+    users: int
+    pro_users: int
+    new_users_30d: int
+    invoices: int
+    invoices_30d: int
+    ai_calls_month: int
+    ai_cost_month_usd: Decimal
+    ai_cost_total_usd: Decimal
+    ai_by_feature_month: list[FeatureUsage]
+
+
+class AdminUser(BaseModel):
+    id: uuid.UUID
+    email: str
+    name: str
+    auth_provider: str
+    plan: str
+    plan_expires_at: datetime | None
+    is_pro: bool
+    is_admin: bool
+    invoices: int
+    ai_calls: int
+    ai_cost_usd: Decimal
+    created_at: datetime
+
+
+class AdminUserList(BaseModel):
+    items: list[AdminUser]
+    total: int
+
+
+class SetPlanRequest(BaseModel):
+    plan: Literal["free", "pro"]
+    # Null on pro means it does not expire.
+    plan_expires_at: datetime | None = None

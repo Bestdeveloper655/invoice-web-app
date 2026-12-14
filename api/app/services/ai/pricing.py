@@ -1,6 +1,6 @@
 """What a call cost, in dollars.
 
-Prices are per million tokens, current as of 2026-07. They are recorded onto
+Prices are per million tokens, current as of 2026-11. They are recorded onto
 each `ai_usage_log` row at call time rather than derived on read: model prices
 change, and last month's spend must not move when they do.
 
@@ -15,10 +15,12 @@ from decimal import ROUND_HALF_UP, Decimal
 
 # (input, output) USD per million tokens.
 _PRICES: dict[str, tuple[Decimal, Decimal]] = {
+    "claude-opus-5-5": (Decimal("4.00"), Decimal("20.00")),
     "claude-opus-5": (Decimal("5.00"), Decimal("25.00")),
     "claude-opus-4-8": (Decimal("5.00"), Decimal("25.00")),
     "claude-opus-4-7": (Decimal("5.00"), Decimal("25.00")),
-    "claude-sonnet-5": (Decimal("3.00"), Decimal("15.00")),
+    "claude-sonnet-5-5": (Decimal("2.00"), Decimal("10.00")),
+    "claude-sonnet-5": (Decimal("2.00"), Decimal("10.00")),
     "claude-sonnet-4-6": (Decimal("3.00"), Decimal("15.00")),
     "claude-haiku-4-5": (Decimal("1.00"), Decimal("5.00")),
     "claude-fable-5": (Decimal("10.00"), Decimal("50.00")),

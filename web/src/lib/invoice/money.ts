@@ -18,19 +18,49 @@ export function exponent(currency: string): number {
 
 type Decimal = { value: bigint; scale: number };
 
-const ZERO: Decimal = { value: 0n, scale: 0 };
+/** Decimal places kept from typed input. Matches the API and database. */
+const MAX_SCALE = 8;
+
+/**
+ * Turn whatever was typed into a plain decimal string: "1,250.50" -> "1250.50".
+ *
+ * Commas are ambiguous, and dropping them all turns a European "99,99" into
+ * 9,999. When both marks appear, the last one is the decimal mark. A lone comma
+ * followed by one or two digits is a decimal comma; anything else is grouping.
+ * Anything unparseable reads as zero, and an empty field is zero too, so what
+ * the preview shows is always what the API is sent.
+ */
+export function normalizeDecimal(input: string): string {
+  let text = (input ?? "").replace(/\s/g, "");
+  const comma = text.lastIndexOf(",");
+  const dot = text.lastIndexOf(".");
+
+  if (comma >= 0 && dot >= 0) {
+    text =
+      comma > dot
+        ? text.replace(/\./g, "").replace(",", ".")
+        : text.replace(/,/g, "");
+  } else if (/^-?\d*,\d{1,2}$/.test(text)) {
+    text = text.replace(",", ".");
+  } else {
+    text = text.replace(/,/g, "");
+  }
+
+  const match = text.match(/^(-?)(\d*)(?:\.(\d*))?$/);
+  if (!match || !(match[2] || match[3])) return "0";
+
+  const whole = (match[2] || "0").replace(/^0+(?=\d)/, "");
+  const fraction = (match[3] ?? "").slice(0, MAX_SCALE);
+  const digits = fraction ? `${whole}.${fraction}` : whole;
+  return match[1] && /[1-9]/.test(digits) ? `-${digits}` : digits;
+}
 
 /** Parse a user-typed decimal string. Anything unparseable reads as zero. */
 export function parseDecimal(input: string): Decimal {
-  const text = (input ?? "").trim().replace(/,/g, "");
-  if (!text || !/^-?\d*(\.\d*)?$/.test(text)) return ZERO;
-
+  const text = normalizeDecimal(input);
   const negative = text.startsWith("-");
-  const [whole = "", fraction = ""] = text.replace(/^-/, "").split(".");
-  const digits = `${whole || "0"}${fraction}`;
-  if (!/^\d+$/.test(digits)) return ZERO;
-
-  const value = BigInt(digits) * (negative ? -1n : 1n);
+  const [whole, fraction = ""] = text.replace(/^-/, "").split(".");
+  const value = BigInt(`${whole}${fraction}`) * (negative ? -1n : 1n);
   return { value, scale: fraction.length };
 }
 

@@ -11,7 +11,7 @@ from __future__ import annotations
 from datetime import timedelta
 from typing import Annotated
 
-from fastapi import Cookie, Depends, Header, HTTPException, status
+from fastapi import Depends, HTTPException, Request, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.auth.security import decode_access_token
@@ -19,7 +19,10 @@ from app.config import settings
 from app.db import get_session
 from app.models import User
 
-SessionDep = Annotated[AsyncSession, Depends(get_session)]
+# `function` scope commits before the response is sent. The default commits
+# after it, so a client could be told "saved" and then not find the row, or be
+# told "saved" when the commit went on to fail.
+SessionDep = Annotated[AsyncSession, Depends(get_session, scope="function")]
 
 
 def _token_from(cookie: str | None, authorization: str | None) -> str | None:
@@ -31,15 +34,14 @@ def _token_from(cookie: str | None, authorization: str | None) -> str | None:
     return None
 
 
-async def optional_user(
-    session: SessionDep,
-    invoice_session: Annotated[str | None, Cookie(alias=settings.cookie_name)] = None,
-    authorization: Annotated[str | None, Header()] = None,
-) -> User | None:
-    """The signed-in user, or None. For routes guests may also use."""
-    token = _token_from(invoice_session, authorization)
-    if not token:
-        return None
+def token_from_request(request: Request) -> str | None:
+    return _token_from(
+        request.cookies.get(settings.cookie_name), request.headers.get("authorization")
+    )
+
+
+async def resolve_user(session: AsyncSession, token: str) -> User | None:
+    """The user a session token belongs to, or None if it is no longer good."""
     claims = decode_access_token(token)
     if claims is None:
         return None
@@ -58,6 +60,12 @@ async def optional_user(
     if changed_at is not None and claims.issued_at < changed_at - timedelta(seconds=1):
         return None
     return user
+
+
+async def optional_user(request: Request, session: SessionDep) -> User | None:
+    """The signed-in user, or None. For routes guests may also use."""
+    token = token_from_request(request)
+    return await resolve_user(session, token) if token else None
 
 
 async def current_user(

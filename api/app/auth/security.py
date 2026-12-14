@@ -21,18 +21,26 @@ from app.config import settings
 
 _hasher = PasswordHasher()
 
+# Checked when there is no real hash, so that case costs the same as a wrong
+# password. Hashed at import with the live parameters so the two stay equal.
+_DUMMY_HASH = _hasher.hash(secrets.token_urlsafe(16))
+
 
 def hash_password(password: str) -> str:
     return _hasher.hash(password)
 
 
 def verify_password(password: str, password_hash: str | None) -> bool:
-    if not password_hash:
-        return False
+    """Check a password, taking as long for an account that doesn't exist.
+
+    Returning early on a missing hash answers in a few milliseconds instead of
+    tens, which tells anyone timing the login form which emails have accounts.
+    """
     try:
-        return _hasher.verify(password_hash, password)
+        matches = _hasher.verify(password_hash or _DUMMY_HASH, password)
     except (VerifyMismatchError, VerificationError, InvalidHashError):
         return False
+    return matches and password_hash is not None
 
 
 def needs_rehash(password_hash: str) -> bool:

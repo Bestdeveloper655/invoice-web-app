@@ -19,16 +19,17 @@ from app.auth.rate_limit import (
     clear_failures,
     client_ip,
     enforce_login_limit,
+    enforce_rate,
     record_attempt,
 )
 from app.auth.security import (
-    create_access_token,
     hash_password,
     hash_reset_token,
     needs_rehash,
     new_reset_token,
     verify_password,
 )
+from app.auth.session import clear_session_cookie, set_session_cookie
 from app.config import settings
 from app.models import PasswordResetToken, User
 from app.schemas.auth import (
@@ -47,27 +48,18 @@ logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/auth", tags=["auth"])
 
 
-def _set_session_cookie(response: Response, user: User) -> None:
-    """Issue the JWT as an httpOnly cookie.
-
-    httpOnly keeps the token out of reach of any injected script, which
-    localStorage cannot do. SameSite=lax still allows the cross-port calls from
-    the Next.js dev server, since cookies are scoped by host, not port.
-    """
-    response.set_cookie(
-        key=settings.cookie_name,
-        value=create_access_token(user.id),
-        httponly=True,
-        samesite="lax",
-        secure=settings.cookie_secure,
-        domain=settings.cookie_domain,
-        max_age=settings.access_token_ttl_hours * 3600,
-        path="/",
-    )
-
-
 @router.post("/signup", response_model=UserOut, status_code=status.HTTP_201_CREATED)
-async def signup(body: SignupRequest, response: Response, session: SessionDep):
+async def signup(
+    body: SignupRequest, request: Request, response: Response, session: SessionDep
+):
+    # Accounts carry free AI and email allowances, so unlimited signups would
+    # make both unlimited too.
+    await enforce_rate(
+        session,
+        key=f"signup:{client_ip(request)}",
+        limit=settings.signup_max_per_ip_per_hour,
+        window=timedelta(hours=1),
+    )
     email = body.email.lower()
 
     existing = await session.scalar(select(User).where(User.email == email))
@@ -86,7 +78,7 @@ async def signup(body: SignupRequest, response: Response, session: SessionDep):
     session.add(user)
     await session.flush()
 
-    _set_session_cookie(response, user)
+    set_session_cookie(response, user)
     return user
 
 
@@ -121,25 +113,21 @@ async def login(
     await record_attempt(session, email=email, ip=ip, succeeded=True)
     await clear_failures(session, email=email)
 
-    _set_session_cookie(response, user)
+    set_session_cookie(response, user)
     return user
 
 
 @router.post("/logout", status_code=status.HTTP_204_NO_CONTENT)
 async def logout(response: Response) -> None:
-    response.delete_cookie(
-        key=settings.cookie_name,
-        path="/",
-        domain=settings.cookie_domain,
-        httponly=True,
-        samesite="lax",
-        secure=settings.cookie_secure,
-    )
+    clear_session_cookie(response)
 
 
 @router.post("/forgot-password", status_code=status.HTTP_202_ACCEPTED)
 async def forgot_password(
-    body: ForgotPasswordRequest, background: BackgroundTasks, session: SessionDep
+    body: ForgotPasswordRequest,
+    request: Request,
+    background: BackgroundTasks,
+    session: SessionDep,
 ) -> dict:
     """Start a reset.
 
@@ -148,15 +136,20 @@ async def forgot_password(
     account here?" — and that is worth protecting even on an invoice tool,
     because people reuse addresses across services.
     """
+    await enforce_rate(
+        session,
+        key=f"reset:{client_ip(request)}",
+        limit=settings.reset_max_per_ip_per_hour,
+        window=timedelta(hours=1),
+    )
     email = body.email.lower()
     user = await session.scalar(select(User).where(User.email == email))
 
-    if user is not None and user.password_hash is not None:
+    # Includes accounts that only use Google: reading the inbox proves
+    # ownership, and this is how they can add a password.
+    if user is not None:
         await _issue_reset(session, user, background)
 
-    # Note the two cases that fall through silently: no such account, and an
-    # account that signs in with Google and has no password to reset. Neither
-    # is told apart from success by the caller.
     return {"detail": "If that address has an account, a reset link is on its way."}
 
 
@@ -243,7 +236,7 @@ async def reset_password(
     # Sign them in. They proved control of the inbox and just chose the
     # password; sending them to a login form to type it again adds nothing.
     await session.flush()
-    _set_session_cookie(response, user)
+    set_session_cookie(response, user)
     return user
 
 
@@ -286,8 +279,6 @@ async def update_me(body: UpdateProfileRequest, user: CurrentUser, session: Sess
         user.name = body.name.strip()
     if body.sender is not None:
         user.sender = body.sender.model_dump()
-    if body.logo_data_uri is not None:
-        # An empty string clears it; a data URI replaces it.
-        user.logo_data_uri = body.logo_data_uri or None
-    session.add(user)
+    if "logo_data_uri" in body.model_fields_set:
+        user.logo_data_uri = body.logo_data_uri  # null clears it
     return user

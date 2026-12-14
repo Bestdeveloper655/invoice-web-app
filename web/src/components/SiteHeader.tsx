@@ -1,36 +1,39 @@
 "use client";
 
 import Link from "next/link";
-import { useRouter } from "next/navigation";
-import { useEffect, useRef, useState } from "react";
 
 import { useAuth } from "@/components/AuthProvider";
+import { Menu, MenuButton, MenuLink } from "@/components/Menu";
+import type { User } from "@/lib/auth";
 import { useTheme } from "@/lib/useTheme";
+
+const NAV = [
+  { href: "/history", label: "History" },
+  { href: "/guides", label: "Guides" },
+  { href: "/help", label: "Help" },
+];
 
 export function SiteHeader() {
   const { theme, toggle } = useTheme();
 
   return (
     <header className="relative z-10">
-      <div className="mx-auto flex h-[68px] max-w-[1500px] items-center gap-8 px-5 sm:px-8">
+      <div className="mx-auto flex h-[68px] max-w-[1500px] items-center gap-3 px-4 sm:gap-8 sm:px-8">
         <Logo />
 
         <nav className="hidden items-center gap-7 md:flex">
-          <Link
-            href="/history"
-            className="text-[14.5px] font-medium text-text-muted transition hover:text-text"
-          >
-            History
-          </Link>
-          <Link
-            href="/help"
-            className="text-[14.5px] font-medium text-text-muted transition hover:text-text"
-          >
-            Help
-          </Link>
+          {NAV.map((item) => (
+            <Link
+              key={item.href}
+              href={item.href}
+              className="text-[14.5px] font-medium text-text-muted transition hover:text-text"
+            >
+              {item.label}
+            </Link>
+          ))}
         </nav>
 
-        <div className="ml-auto flex items-center gap-3.5">
+        <div className="ml-auto flex items-center gap-2 sm:gap-3.5">
           <button
             type="button"
             onClick={toggle}
@@ -43,6 +46,7 @@ export function SiteHeader() {
           </button>
 
           <AccountArea />
+          <MobileNav />
         </div>
       </div>
     </header>
@@ -79,118 +83,107 @@ function AccountArea() {
     );
   }
 
-  return <AccountMenu />;
+  return <AccountMenu user={user} />;
 }
 
-function AccountMenu() {
-  const { user, signOut } = useAuth();
-  const [open, setOpen] = useState(false);
-  const wrap = useRef<HTMLDivElement>(null);
-  const router = useRouter();
-
-  // Close on outside click and on Escape — a menu you can only dismiss by
-  // clicking the trigger again is a common and avoidable annoyance.
-  useEffect(() => {
-    if (!open) return;
-    function onDown(e: MouseEvent) {
-      if (wrap.current && !wrap.current.contains(e.target as Node)) setOpen(false);
-    }
-    function onKey(e: KeyboardEvent) {
-      if (e.key === "Escape") setOpen(false);
-    }
-    document.addEventListener("mousedown", onDown);
-    document.addEventListener("keydown", onKey);
-    return () => {
-      document.removeEventListener("mousedown", onDown);
-      document.removeEventListener("keydown", onKey);
-    };
-  }, [open]);
-
-  if (!user) return null;
-
+function AccountMenu({ user }: { user: User }) {
+  const { isPro, signOut } = useAuth();
   const label = user.name?.trim() || user.email;
-  const initial = label.charAt(0).toUpperCase();
 
   return (
-    <div className="relative" ref={wrap}>
-      <button
-        type="button"
-        onClick={() => setOpen((v) => !v)}
-        aria-haspopup="menu"
-        aria-expanded={open}
-        className="flex items-center gap-2.5 rounded-full border border-border-strong bg-surface-2 py-1 pl-1 pr-3 backdrop-blur-md transition hover:border-text-muted"
-      >
-        <span
-          className="grid h-7 w-7 place-items-center rounded-full text-[12px] font-bold text-white"
-          style={{ background: "var(--btn-grad)" }}
-          aria-hidden
-        >
-          {initial}
-        </span>
-        <span className="hidden max-w-[140px] truncate text-[13.5px] font-medium sm:block">
-          {label}
-        </span>
-      </button>
-
-      {open && (
-        <div
-          role="menu"
-          className="panel absolute right-0 top-[calc(100%+8px)] w-[220px] overflow-hidden p-1.5"
-        >
-          <div className="border-b border-border px-2.5 py-2">
-            <div className="truncate text-[13px] font-medium">{user.name || "Account"}</div>
+    <Menu
+      label={`Account menu for ${label}`}
+      buttonClass="flex items-center gap-2.5 rounded-full border border-border-strong bg-surface-2 py-1 pl-1 pr-1 backdrop-blur-md transition hover:border-text-muted sm:pr-3"
+      button={
+        <>
+          <span
+            className="grid h-7 w-7 place-items-center rounded-full text-[12px] font-bold text-white"
+            style={{ background: "var(--btn-grad)" }}
+            aria-hidden
+          >
+            {label.charAt(0).toUpperCase()}
+          </span>
+          <span className="hidden max-w-[140px] truncate text-[13.5px] font-medium sm:block">
+            {label}
+          </span>
+        </>
+      }
+    >
+      {(close) => (
+        <>
+          <div className="mb-1 border-b border-border px-2.5 py-2">
+            <div className="truncate text-[13px] font-medium">
+              {user.name || "Account"}
+              {isPro && <span className="ml-1.5 text-text-faint">Pro</span>}
+            </div>
             <div className="truncate text-[12px] text-text-faint">{user.email}</div>
           </div>
-
-          <MenuLink href="/history" onSelect={() => setOpen(false)}>
+          <MenuLink href="/history" onSelect={close}>
             Invoice history
           </MenuLink>
-          <MenuLink href="/help" onSelect={() => setOpen(false)}>
-            Help
+          {isPro && (
+            <MenuLink href="/clients" onSelect={close}>
+              Clients
+            </MenuLink>
+          )}
+          <MenuLink href="/settings" onSelect={close}>
+            Settings
           </MenuLink>
-
-          <button
-            type="button"
-            role="menuitem"
-            onClick={async () => {
-              setOpen(false);
-              await signOut();
-              router.push("/");
+          {user.is_admin && (
+            <MenuLink href="/admin" onSelect={close}>
+              Admin
+            </MenuLink>
+          )}
+          <MenuButton
+            onSelect={() => {
+              close();
+              void signOut();
             }}
-            className="mt-1 w-full rounded-md px-2.5 py-2 text-left text-[13px] text-text-muted transition hover:bg-surface-2 hover:text-text"
           >
             Log out
-          </button>
-        </div>
+          </MenuButton>
+        </>
       )}
-    </div>
+    </Menu>
   );
 }
 
-function MenuLink({
-  href,
-  onSelect,
-  children,
-}: {
-  href: string;
-  onSelect: () => void;
-  children: React.ReactNode;
-}) {
+/** The links that don't fit in a phone's header. */
+function MobileNav() {
+  const { user } = useAuth();
   return (
-    <Link
-      href={href}
-      role="menuitem"
-      onClick={onSelect}
-      className="mt-1 block rounded-md px-2.5 py-2 text-[13px] text-text-muted transition hover:bg-surface-2 hover:text-text"
-    >
-      {children}
-    </Link>
+    <div className="md:hidden">
+      <Menu
+        label="Menu"
+        button="☰"
+        buttonClass="grid h-10 w-10 place-items-center rounded-full border border-border-strong bg-surface-2 text-[16px]"
+      >
+        {(close) => (
+          <>
+            {NAV.map((item) => (
+              <MenuLink key={item.href} href={item.href} onSelect={close}>
+                {item.label}
+              </MenuLink>
+            ))}
+            {!user && (
+              <MenuLink href="/login" onSelect={close}>
+                Sign in
+              </MenuLink>
+            )}
+          </>
+        )}
+      </Menu>
+    </div>
   );
 }
 
 export function Logo({ compact = false }: { compact?: boolean }) {
   return (
-    <Link href="/" className="flex shrink-0 items-center gap-3">
+    <Link
+      href="/"
+      aria-label="AI Invoice Generator home"
+      className="flex shrink-0 items-center gap-3"
+    >
       {/* Shadow comes from the theme's own button shadow rather than a fixed
           colour — a pink glow belongs to the neon theme, not the chrome one. */}
       <span
@@ -201,7 +194,7 @@ export function Logo({ compact = false }: { compact?: boolean }) {
         AI
       </span>
       {!compact && (
-        <span className="text-[17px] font-bold tracking-[-0.01em]">
+        <span className="hidden text-[17px] font-bold tracking-[-0.01em] min-[420px]:inline">
           Invoice Generator
         </span>
       )}

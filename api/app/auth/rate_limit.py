@@ -16,6 +16,8 @@ correct password, denies that while still making guessing hopeless.
 
 from __future__ import annotations
 
+import time
+from collections import deque
 from datetime import UTC, datetime, timedelta
 
 from fastapi import HTTPException, Request, status
@@ -23,7 +25,7 @@ from sqlalchemy import delete, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.config import settings
-from app.models import LoginAttempt
+from app.models import LoginAttempt, RateEvent
 
 
 def client_ip(request: Request) -> str:
@@ -105,3 +107,64 @@ async def clear_failures(session: AsyncSession, *, email: str) -> None:
             LoginAttempt.email == email, LoginAttempt.succeeded.is_(False)
         )
     )
+
+
+async def enforce_rate(
+    session: AsyncSession, *, key: str, limit: int, window: timedelta
+) -> None:
+    """Count one event against `key`, or raise 429 if the window is full.
+
+    For routes where every request counts, not just failures. The advisory lock
+    makes check-then-insert atomic per key; without it a burst of parallel
+    requests all read the same count and all get through.
+
+    Commits, so the event is counted even if the rest of the request fails.
+    """
+    await session.execute(select(func.pg_advisory_xact_lock(func.hashtext(key))))
+    cutoff = datetime.now(UTC) - window
+    await session.execute(
+        delete(RateEvent).where(RateEvent.key == key, RateEvent.created_at < cutoff)
+    )
+    seen = await session.scalar(
+        select(func.count()).select_from(RateEvent).where(RateEvent.key == key)
+    )
+    if (seen or 0) >= limit:
+        raise HTTPException(
+            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+            detail="Too many attempts. Wait a while and try again.",
+            headers={"Retry-After": str(int(window.total_seconds()))},
+        )
+    session.add(RateEvent(key=key))
+    await session.commit()
+
+
+class MemoryLimiter:
+    """Sliding-window limit held in process memory.
+
+    For PDF rendering, which has to work for guests even when there is no
+    database. Each worker counts separately, so the real ceiling is the limit
+    times the worker count. That is fine here: this protects the CPU, it does
+    not guard credentials.
+    """
+
+    def __init__(self, window_seconds: float = 60.0) -> None:
+        self._window = window_seconds
+        self._hits: dict[str, deque[float]] = {}
+
+    def check(self, key: str, limit: int) -> None:
+        now = time.monotonic()
+        # Drop idle addresses now and then so the table can't grow forever.
+        if len(self._hits) > 10_000:
+            self._hits = {
+                k: v for k, v in self._hits.items() if v and v[-1] > now - self._window
+            }
+        hits = self._hits.setdefault(key, deque())
+        while hits and hits[0] <= now - self._window:
+            hits.popleft()
+        if len(hits) >= limit:
+            raise HTTPException(
+                status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+                detail="Too many requests. Wait a minute and try again.",
+                headers={"Retry-After": str(int(self._window))},
+            )
+        hits.append(now)

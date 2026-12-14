@@ -1,0 +1,236 @@
+"use client";
+
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { useCallback, useEffect, useRef, useState } from "react";
+
+import { Notice } from "@/components/Notice";
+import { SignedIn } from "@/components/SignedIn";
+import { messageFor } from "@/lib/api";
+import { formatAmount } from "@/lib/invoice/money";
+import {
+  deleteInvoice,
+  downloadSaved,
+  duplicateInvoice,
+  listInvoices,
+  setInvoiceStatus,
+  type InvoiceList,
+  type InvoiceSummary,
+} from "@/lib/saved";
+
+const PAGE = 25;
+
+export function History() {
+  return (
+    <SignedIn prompt="History needs an account. Sign up and your invoices will be saved here.">
+      {() => <HistoryList />}
+    </SignedIn>
+  );
+}
+
+function HistoryList() {
+  const router = useRouter();
+  const [q, setQ] = useState("");
+  const [offset, setOffset] = useState(0);
+  const [list, setList] = useState<InvoiceList | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [busyId, setBusyId] = useState<string | null>(null);
+  // Typing fires several requests; only the newest may be shown.
+  const latest = useRef(0);
+
+  const load = useCallback(async () => {
+    const ticket = ++latest.current;
+    try {
+      const found = await listInvoices({ q, limit: PAGE, offset });
+      if (ticket === latest.current) setList(found);
+    } catch (err) {
+      if (ticket === latest.current) setError(messageFor(err));
+    }
+  }, [q, offset]);
+
+  useEffect(() => {
+    const timer = setTimeout(load, q ? 250 : 0);
+    return () => clearTimeout(timer);
+  }, [load, q]);
+
+  async function act(id: string, action: () => Promise<unknown>, reload = true) {
+    setBusyId(id);
+    setError(null);
+    try {
+      await action();
+      if (reload) await load();
+    } catch (err) {
+      setError(messageFor(err));
+    } finally {
+      setBusyId(null);
+    }
+  }
+
+  if (!list) {
+    return error ? (
+      <Notice tone="error" className="mx-auto max-w-[560px] text-center">
+        {error}
+      </Notice>
+    ) : (
+      <p className="text-center text-[14px] text-text-muted">Loading…</p>
+    );
+  }
+
+  if (!list.total && !q) {
+    return (
+      <div className="panel mx-auto max-w-[560px] p-10 text-center">
+        <p className="text-[14px] text-text-muted">
+          No saved invoices yet. They appear here once you save or download one.
+        </p>
+        <Link href="/?new=1" className="btn btn-neon mt-5">
+          Create an invoice
+        </Link>
+      </div>
+    );
+  }
+
+  return (
+    <div className="mx-auto max-w-[1000px] space-y-4">
+      {error && <Notice tone="error">{error}</Notice>}
+
+      <div className="flex flex-wrap items-center gap-3">
+        <input
+          type="search"
+          aria-label="Search by number or client"
+          placeholder="Search by number or client"
+          className="input min-w-0 flex-1 sm:max-w-[320px]"
+          value={q}
+          onChange={(e) => {
+            setQ(e.target.value);
+            setOffset(0);
+          }}
+        />
+        <Link href="/?new=1" className="btn btn-neon sm:ml-auto">
+          New invoice
+        </Link>
+      </div>
+
+      {list.items.length === 0 ? (
+        <p className="panel p-8 text-center text-[14px] text-text-muted">
+          Nothing matches “{q}”.
+        </p>
+      ) : (
+        <ul className="panel divide-y divide-border">
+          {list.items.map((item) => (
+            <Row
+              key={item.id}
+              item={item}
+              busy={busyId === item.id}
+              onStatus={(status) => act(item.id, () => setInvoiceStatus(item.id, status))}
+              onDownload={() =>
+                act(item.id, () => downloadSaved(item.id, item.number), false)
+              }
+              onDuplicate={() =>
+                act(
+                  item.id,
+                  async () => router.push(`/?invoice=${(await duplicateInvoice(item.id)).id}`),
+                  false,
+                )
+              }
+              onDelete={() => {
+                if (window.confirm(`Delete invoice ${item.number}? This can't be undone.`)) {
+                  void act(item.id, () => deleteInvoice(item.id));
+                }
+              }}
+            />
+          ))}
+        </ul>
+      )}
+
+      {list.total > PAGE && (
+        <div className="flex items-center justify-center gap-4 text-[13px] text-text-muted">
+          <button
+            type="button"
+            className="btn btn-ghost disabled:opacity-50"
+            disabled={offset === 0}
+            onClick={() => setOffset(Math.max(0, offset - PAGE))}
+          >
+            Newer
+          </button>
+          {offset + 1}–{Math.min(offset + PAGE, list.total)} of {list.total}
+          <button
+            type="button"
+            className="btn btn-ghost disabled:opacity-50"
+            disabled={offset + PAGE >= list.total}
+            onClick={() => setOffset(offset + PAGE)}
+          >
+            Older
+          </button>
+        </div>
+      )}
+
+      {list.hidden > 0 && (
+        <p className="text-center text-[13px] text-text-muted">
+          {list.hidden} older {list.hidden === 1 ? "invoice is" : "invoices are"} stored
+          safely. Free accounts can open their latest 3; Pro opens them all.
+        </p>
+      )}
+    </div>
+  );
+}
+
+function Row({
+  item,
+  busy,
+  onStatus,
+  onDownload,
+  onDuplicate,
+  onDelete,
+}: {
+  item: InvoiceSummary;
+  busy: boolean;
+  onStatus: (status: "draft" | "sent" | "paid") => void;
+  onDownload: () => void;
+  onDuplicate: () => void;
+  onDelete: () => void;
+}) {
+  return (
+    <li className="flex flex-wrap items-center gap-x-5 gap-y-3 p-4 text-[13.5px]">
+      <Link
+        href={`/?invoice=${item.id}`}
+        className="min-w-0 flex-1 basis-[200px] hover:underline"
+      >
+        <span className="block truncate font-semibold">{item.number}</span>
+        <span className="block truncate text-text-muted">
+          {item.client_name || "No client name"}
+          {item.issue_date && ` · ${item.issue_date}`}
+        </span>
+      </Link>
+
+      <span className="font-semibold tabular-nums">
+        {item.currency} {formatAmount(item.total_minor, item.currency)}
+      </span>
+
+      <span className="flex items-center gap-2">
+        <select
+          aria-label={`Status of ${item.number}`}
+          disabled={busy}
+          value={item.status === "overdue" ? "sent" : item.status}
+          onChange={(e) => onStatus(e.target.value as "draft" | "sent" | "paid")}
+          className="input h-[2rem] w-auto px-2 py-0 text-[12.5px]"
+        >
+          <option value="draft">Draft</option>
+          <option value="sent">{item.status === "overdue" ? "Overdue" : "Sent"}</option>
+          <option value="paid">Paid</option>
+        </select>
+      </span>
+
+      <span className="flex flex-wrap gap-1">
+        <button type="button" disabled={busy} onClick={onDownload} className="row-btn">
+          PDF
+        </button>
+        <button type="button" disabled={busy} onClick={onDuplicate} className="row-btn">
+          Duplicate
+        </button>
+        <button type="button" disabled={busy} onClick={onDelete} className="row-btn">
+          Delete
+        </button>
+      </span>
+    </li>
+  );
+}

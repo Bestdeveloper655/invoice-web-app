@@ -2,7 +2,7 @@ import { AuthForm } from "@/components/AuthForm";
 import { Aurora } from "@/components/Aurora";
 import { SiteHeader } from "@/components/SiteHeader";
 
-export const metadata = { title: "Create an account — AI Invoice Generator" };
+export const metadata = { title: "Create an account" };
 
 export default function SignupPage() {
   return (

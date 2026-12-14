@@ -17,13 +17,18 @@ from __future__ import annotations
 import base64
 import json
 import logging
+from collections.abc import Callable
+from dataclasses import dataclass
 from datetime import date
-from decimal import Decimal, InvalidOperation
+from decimal import ROUND_HALF_UP, Decimal, InvalidOperation
+from typing import TypeVar
 
 import anthropic
 
 from app.config import settings
 from app.schemas.invoice import (
+    DECIMAL_PLACES,
+    MAX_ITEMS,
     Adjustment,
     AdjustmentType,
     Invoice,
@@ -34,6 +39,8 @@ from app.services.ai.schema import INVOICE_EXTRACTION_SCHEMA
 from app.services.money import to_minor
 
 logger = logging.getLogger(__name__)
+
+T = TypeVar("T")
 
 SYSTEM_PROMPT = """\
 You extract invoice data from documents and descriptions.
@@ -63,12 +70,42 @@ _PDF_TYPE = "application/pdf"
 SUPPORTED_UPLOAD_TYPES = _IMAGE_TYPES | {_PDF_TYPE}
 
 
+def sniff_type(data: bytes) -> str | None:
+    """The media type the bytes actually are, from their signature."""
+    if data.startswith(b"\xff\xd8\xff"):
+        return "image/jpeg"
+    if data.startswith(b"\x89PNG\r\n\x1a\n"):
+        return "image/png"
+    if data.startswith((b"GIF87a", b"GIF89a")):
+        return "image/gif"
+    if data[:4] == b"RIFF" and data[8:12] == b"WEBP":
+        return "image/webp"
+    # Some scanners write a few stray bytes before the header.
+    if b"%PDF-" in data[:1024]:
+        return _PDF_TYPE
+    return None
+
+
 class AiNotConfigured(RuntimeError):
     """No API key. Raised at call time so the app still boots without one."""
 
 
 class ExtractionFailed(RuntimeError):
-    """The model call failed, or returned something unusable."""
+    """The model call failed, or returned something unusable.
+
+    Carries what it cost: a response we could not use was still paid for.
+    """
+
+    def __init__(
+        self, message: str, *, input_tokens: int = 0, output_tokens: int = 0
+    ) -> None:
+        super().__init__(message)
+        self.input_tokens = input_tokens
+        self.output_tokens = output_tokens
+
+
+class _Unusable(ValueError):
+    """The response was not what was asked for. Worth one more try."""
 
 
 def _client() -> anthropic.AsyncAnthropic:
@@ -159,54 +196,126 @@ async def extract_invoice(
     if not text and upload is None:
         raise ExtractionFailed("Provide a description or a file.")
 
-    client = _client()
-
-    try:
-        response = await client.messages.create(
-            model=settings.ai_model,
-            max_tokens=settings.ai_max_tokens,
-            system=SYSTEM_PROMPT,
-            output_config={
-                "format": {
-                    "type": "json_schema",
-                    "schema": INVOICE_EXTRACTION_SCHEMA,
-                }
-            },
-            messages=[
-                {"role": "user", "content": _content_blocks(text=text, upload=upload)}
-            ],
-        )
-    except anthropic.APIStatusError as exc:
-        logger.warning("Claude returned %s: %s", exc.status_code, exc.message)
-        raise ExtractionFailed(_friendly_error(exc)) from exc
-    except anthropic.APIConnectionError as exc:
-        raise ExtractionFailed("Could not reach the AI service. Try again.") from exc
-
-    # A refusal is a successful HTTP response with no content, so this has to be
-    # checked before touching `content` — indexing it would IndexError.
-    if response.stop_reason == "refusal":
-        raise ExtractionFailed(
-            "The AI declined to process this document. If it is an ordinary "
-            "invoice, please report it — otherwise enter the details manually."
-        )
-
-    payload = next((b.text for b in response.content if b.type == "text"), None)
-    if not payload:
-        raise ExtractionFailed("The AI returned an empty response. Try again.")
-
-    try:
-        raw = json.loads(payload)
-    except json.JSONDecodeError as exc:  # pragma: no cover - schema prevents this
-        raise ExtractionFailed("The AI returned malformed data.") from exc
-
-    invoice, warnings = _to_invoice(raw)
+    raw, usage = await _ask(
+        system=SYSTEM_PROMPT,
+        content=_content_blocks(text=text, upload=upload),
+        output_config={
+            "format": {"type": "json_schema", "schema": INVOICE_EXTRACTION_SCHEMA}
+        },
+        parse=_parse_invoice,
+    )
+    invoice, warnings, confidence = raw
     return ExtractionResult(
         invoice=invoice,
-        confidence=str(raw.get("confidence") or "medium"),
+        confidence=confidence,
         warnings=warnings,
-        input_tokens=response.usage.input_tokens,
-        output_tokens=response.usage.output_tokens,
+        input_tokens=usage.input_tokens,
+        output_tokens=usage.output_tokens,
     )
+
+
+REWRITE_PROMPT = """\
+You rewrite a rough line-item description into one that belongs on a \
+professional invoice. Keep the writer's language. Keep every fact, number and \
+name they gave and add none: no invented quantities, materials, dates or \
+results. Aim for one short phrase or sentence. Reply with the rewritten \
+description only, with no quotes and no comment.
+"""
+
+
+@dataclass
+class Usage:
+    input_tokens: int = 0
+    output_tokens: int = 0
+
+
+async def rewrite_description(text: str) -> tuple[str, Usage]:
+    """Tidy one line-item description."""
+
+    def parse(reply: str) -> str:
+        cleaned = " ".join(reply.split()).strip("\"'")
+        if not cleaned:
+            raise _Unusable("empty")
+        return cleaned[:2000]
+
+    return await _ask(
+        system=REWRITE_PROMPT,
+        content=[{"type": "text", "text": text}],
+        output_config=None,
+        parse=parse,
+    )
+
+
+async def _ask(
+    *,
+    system: str,
+    content: list[dict],
+    output_config: dict | None,
+    parse: Callable[[str], T],
+) -> tuple[T, Usage]:
+    """Call the model and parse its reply, retrying once if it is unusable.
+
+    Only a bad reply is retried here. The SDK already retries connection
+    failures and overload, and repeating a refusal or a rejected file would
+    just pay for the same answer twice.
+    """
+    client = _client()
+    usage = Usage()
+
+    for attempt in (1, 2):
+        try:
+            response = await client.messages.create(
+                model=settings.ai_model,
+                max_tokens=settings.ai_max_tokens,
+                system=system,
+                messages=[{"role": "user", "content": content}],
+                **({"output_config": output_config} if output_config else {}),
+            )
+        except anthropic.APIStatusError as exc:
+            logger.warning("Claude returned %s: %s", exc.status_code, exc.message)
+            raise _failed(_friendly_error(exc), usage) from exc
+        except anthropic.APIConnectionError as exc:
+            raise _failed("Could not reach the AI service. Try again.", usage) from exc
+
+        usage.input_tokens += response.usage.input_tokens
+        usage.output_tokens += response.usage.output_tokens
+
+        # A refusal is a successful HTTP response with no content, so this has
+        # to be checked before touching `content`.
+        if response.stop_reason == "refusal":
+            raise _failed(
+                "The AI declined to process this. If it is an ordinary invoice, "
+                "please report it. Otherwise enter the details manually.",
+                usage,
+            )
+        if response.stop_reason == "max_tokens":
+            raise _failed(
+                "That invoice is too long for the AI to read in one go. Try a "
+                "file with fewer pages.",
+                usage,
+            )
+
+        reply = next((b.text for b in response.content if b.type == "text"), "")
+        try:
+            return parse(reply), usage
+        except ValueError as exc:  # covers bad JSON and failed validation
+            logger.warning("Unusable AI response on attempt %d: %s", attempt, exc)
+
+    raise _failed("The AI could not make sense of that. Try rewording it.", usage)
+
+
+def _failed(message: str, usage: Usage) -> ExtractionFailed:
+    return ExtractionFailed(
+        message, input_tokens=usage.input_tokens, output_tokens=usage.output_tokens
+    )
+
+
+def _parse_invoice(reply: str) -> tuple[Invoice, list[str], str]:
+    raw = json.loads(reply)
+    if not isinstance(raw, dict):
+        raise _Unusable("not an object")
+    invoice, warnings = _to_invoice(raw)
+    return invoice, warnings, str(raw.get("confidence") or "medium")
 
 
 def _friendly_error(exc: anthropic.APIStatusError) -> str:
@@ -243,7 +352,7 @@ def _to_invoice(raw: dict) -> tuple[Invoice, list[str]]:
     warnings = [str(w) for w in (raw.get("warnings") or []) if str(w).strip()]
 
     currency = (str(raw.get("currency") or "").strip() or "USD").upper()
-    if len(currency) != 3:
+    if not (len(currency) == 3 and currency.isascii() and currency.isalpha()):
         warnings.append(f"Could not read the currency ({currency!r}); assumed USD.")
         currency = "USD"
 
@@ -251,7 +360,7 @@ def _to_invoice(raw: dict) -> tuple[Invoice, list[str]]:
     for entry in raw.get("items") or []:
         rate = _decimal(entry.get("rate"))
         quantity = _decimal(entry.get("quantity"))
-        description = str(entry.get("description") or "").strip()
+        description = _text(entry.get("description"), 2000)
         if rate is None and quantity is None and not description:
             continue
         items.append(
@@ -262,12 +371,18 @@ def _to_invoice(raw: dict) -> tuple[Invoice, list[str]]:
             )
         )
 
+    if len(items) > MAX_ITEMS:
+        warnings.append(
+            f"Only the first {MAX_ITEMS} of {len(items)} line items were kept."
+        )
+        items = items[:MAX_ITEMS]
+
     invoice = Invoice(
-        number=str(raw.get("number") or "").strip(),
+        number=_text(raw.get("number"), 80),
         currency=currency,
         issue_date=_date(raw.get("issue_date"), "issue date", warnings),
         due_date=_date(raw.get("due_date"), "due date", warnings),
-        payment_terms=str(raw.get("payment_terms") or "").strip(),
+        payment_terms=_text(raw.get("payment_terms"), 120),
         sender=_party(raw.get("sender")),
         client=_party(raw.get("client")),
         items=items,
@@ -275,21 +390,26 @@ def _to_invoice(raw: dict) -> tuple[Invoice, list[str]]:
         discount=_adjustment(raw.get("discount"), currency),
         shipping_minor=_money(raw.get("shipping"), currency),
         amount_paid_minor=_money(raw.get("amount_paid"), currency),
-        notes=str(raw.get("notes") or "").strip(),
-        terms=str(raw.get("terms") or "").strip(),
+        notes=_text(raw.get("notes"), 5000),
+        terms=_text(raw.get("terms"), 5000),
     )
     return invoice, warnings
+
+
+def _text(raw: object, limit: int) -> str:
+    """A string field, cut to what the invoice schema accepts."""
+    return str(raw or "").strip()[:limit]
 
 
 def _party(raw: object) -> Party:
     if not isinstance(raw, dict):
         return Party()
     return Party(
-        name=str(raw.get("name") or "").strip(),
-        address=str(raw.get("address") or "").strip(),
-        email=str(raw.get("email") or "").strip(),
-        phone=str(raw.get("phone") or "").strip(),
-        tax_number=str(raw.get("tax_number") or "").strip(),
+        name=_text(raw.get("name"), 200),
+        address=_text(raw.get("address"), 1000),
+        email=_text(raw.get("email"), 320),
+        phone=_text(raw.get("phone"), 50),
+        tax_number=_text(raw.get("tax_number"), 100),
     )
 
 
@@ -324,9 +444,6 @@ def _decimal(raw: object) -> Decimal | None:
     currency symbol would be a poor trade."""
     if raw is None:
         return None
-    if isinstance(raw, (int, float)):
-        return Decimal(str(raw))
-
     text = str(raw).strip()
     if not text:
         return None
@@ -342,6 +459,8 @@ def _decimal(raw: object) -> Decimal | None:
         value = Decimal(cleaned)
     except InvalidOperation:
         return None
+    # A derived figure like 33.333333333 has more places than an invoice keeps.
+    value = value.quantize(Decimal(1).scaleb(-DECIMAL_PLACES), rounding=ROUND_HALF_UP)
     return -value if negative else value
 
 

@@ -1,6 +1,6 @@
 from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 
-from pydantic import field_validator
+from pydantic import field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 # libpq query parameters that asyncpg does not accept. Neon's copy-paste string
@@ -35,6 +35,9 @@ def normalize_database_url(url: str) -> str:
     return urlunsplit(parts._replace(scheme=scheme))
 
 
+_INSECURE_SECRETS = {"", "change-me", "dev-only-insecure-secret"}
+
+
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
 
@@ -51,10 +54,10 @@ class Settings(BaseSettings):
     jwt_algorithm: str = "HS256"
     access_token_ttl_hours: int = 24 * 7
 
-    # Cookie flags. `secure` must be True in production (HTTPS only); it is
-    # False by default so login works over plain http on localhost.
+    # Cookie flags. Left unset, `secure` follows APP_BASE_URL: on for https, off
+    # for http so login still works on localhost. Read `use_secure_cookies`.
     cookie_name: str = "invoice_session"
-    cookie_secure: bool = False
+    cookie_secure: bool | None = None
     cookie_domain: str | None = None
 
     # Where the app is served, used to build the link in a reset email. It has
@@ -83,19 +86,45 @@ class Settings(BaseSettings):
     # request time — the endpoints report it as unconfigured.
     anthropic_api_key: str = ""
     ai_model: str = "claude-opus-5"
-    # Generous: an invoice with many line items still fits, and the response is
-    # schema-constrained so there is nothing to pad.
-    ai_max_tokens: int = 8_000
+    # Covers the model's thinking as well as its answer, so it has to be well
+    # above what the JSON alone needs or a long invoice is cut off mid-way.
+    ai_max_tokens: int = 16_000
     ai_timeout_seconds: float = 120.0
-    # Free-tier extractions per user per calendar month. Without a ceiling one
-    # person re-uploading a large PDF is the whole bill.
-    ai_monthly_quota: int = 20
+    # A taster for free accounts, counted over the life of the account. Pro gets
+    # a monthly cap high enough to never notice and low enough to stop abuse.
+    ai_free_lifetime_quota: int = 3
+    ai_pro_monthly_quota: int = 200
+    ai_max_per_minute: int = 5
+    ai_max_text_chars: int = 2_000
     # Uploads are read fully into memory and base64'd for the API, so this caps
     # memory per request as much as it caps cost.
-    ai_max_upload_bytes: int = 8 * 1024 * 1024
+    ai_max_upload_bytes: int = 10 * 1024 * 1024
 
-    # How many reverse proxies sit in front of the app. 0 means take the
-    # client address from the socket. Behind one proxy set 1, and so on.
+    # Plan limits.
+    free_history_limit: int = 3
+    free_emails_per_month: int = 5
+    pro_emails_per_month: int = 200
+    # How long Pro keeps working after it expires, so a failed card payment does
+    # not lock someone out the same day.
+    plan_grace_days: int = 3
+
+    # Abuse limits on routes that need no account.
+    signup_max_per_ip_per_hour: int = 10
+    reset_max_per_ip_per_hour: int = 20
+    render_max_per_ip_per_minute: int = 30
+    # Each render holds a Chromium page. More than this queue instead.
+    render_concurrency: int = 4
+
+    # Google sign-in. Both blank hides the button. The redirect URI to register
+    # with Google is APP_BASE_URL + /api/auth/google/callback.
+    google_client_id: str = ""
+    google_client_secret: str = ""
+
+    # Error tracking. Blank disables it.
+    sentry_dsn: str = ""
+
+    # How many proxies add an entry to X-Forwarded-For on the way here. 0 means
+    # take the client address from the socket. See .env.example for how to count.
     #
     # This must match the deployment: too high and a client can spoof its way
     # past the limiter by sending its own X-Forwarded-For, too low and every
@@ -121,6 +150,31 @@ class Settings(BaseSettings):
     @classmethod
     def _normalize(cls, v: str) -> str:
         return normalize_database_url(v)
+
+    @model_validator(mode="after")
+    def _refuse_default_secret_in_production(self):
+        """Anyone can read the default secret in this file and sign themselves
+        in as any user with it, so a public deployment must not start on it."""
+        if self.is_public and (
+            self.jwt_secret in _INSECURE_SECRETS or len(self.jwt_secret) < 32
+        ):
+            raise ValueError(
+                "JWT_SECRET must be set to a random value of 32+ characters when "
+                "APP_BASE_URL is https. See api/.env.example."
+            )
+        return self
+
+    @property
+    def is_public(self) -> bool:
+        return self.app_base_url.startswith("https://")
+
+    @property
+    def use_secure_cookies(self) -> bool:
+        return self.is_public if self.cookie_secure is None else self.cookie_secure
+
+    @property
+    def google_configured(self) -> bool:
+        return bool(self.google_client_id and self.google_client_secret)
 
     @property
     def database_configured(self) -> bool:

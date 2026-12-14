@@ -1,12 +1,35 @@
+import logging
 from contextlib import asynccontextmanager
 
+import sentry_sdk
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from playwright.async_api import async_playwright
 
 from app.config import settings
 from app.db import dispose_engine
-from app.routers import ai, auth, pdf
+from app.routers import (
+    account,
+    admin,
+    ai,
+    auth,
+    clients,
+    google,
+    invoices,
+    pdf,
+    share,
+)
+
+if settings.sentry_dsn:
+    # No personal data: request bodies here are people's invoices.
+    sentry_sdk.init(
+        dsn=settings.sentry_dsn,
+        send_default_pii=False,
+        max_request_body_size="never",
+        include_local_variables=False,
+    )
+
+logger = logging.getLogger(__name__)
 
 
 @asynccontextmanager
@@ -16,6 +39,12 @@ async def lifespan(app: FastAPI):
     Launching Chromium costs 1-2s. Doing it per request would put that floor
     under every PDF download; the spec budgets under 5s for the whole thing.
     """
+    if settings.is_public and settings.trusted_proxy_hops == 0:
+        logger.warning(
+            "TRUSTED_PROXY_HOPS is 0 on a public site. Every visitor arrives "
+            "through the web app, so they all share one address and one person "
+            "can use up the login limit for everyone. See .env.example."
+        )
     playwright = await async_playwright().start()
     app.state.browser = await playwright.chromium.launch(args=["--no-sandbox"])
     try:
@@ -38,9 +67,18 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-app.include_router(auth.router)
-app.include_router(pdf.router)
-app.include_router(ai.router)
+for module in (auth, google, account, pdf, invoices, share, clients, ai, admin):
+    app.include_router(module.router)
+
+
+@app.get("/config")
+async def public_config() -> dict:
+    """Which optional features this server has credentials for, so the web app
+    can leave out buttons that would only lead to an error."""
+    return {
+        "google": settings.google_configured,
+        "email": settings.resolved_mail_backend == "sendgrid",
+    }
 
 
 @app.get("/health")

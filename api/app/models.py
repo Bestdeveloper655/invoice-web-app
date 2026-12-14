@@ -13,7 +13,7 @@ Two conventions run through this file:
 from __future__ import annotations
 
 import uuid
-from datetime import date, datetime
+from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
 
 from sqlalchemy import (
@@ -32,6 +32,8 @@ from sqlalchemy import (
 )
 from sqlalchemy.dialects.postgresql import JSONB, UUID
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
+
+from app.config import settings
 
 
 class Base(DeclarativeBase):
@@ -55,7 +57,7 @@ class User(Base):
     email: Mapped[str] = mapped_column(String(320), unique=True, index=True)
     name: Mapped[str] = mapped_column(String(200), default="")
 
-    # Null once Google OAuth lands and a user has no password of their own.
+    # Null for an account that has only ever signed in with Google.
     password_hash: Mapped[str | None] = mapped_column(String(255), default=None)
     auth_provider: Mapped[str] = mapped_column(String(20), default="password")
 
@@ -67,23 +69,45 @@ class User(Base):
         DateTime(timezone=True), default=None
     )
 
-    # Kept even though billing is out of scope this phase, so gating and the
-    # admin dashboard have something to read without a later migration.
+    # What was bought. What the user is entitled to right now also depends on
+    # the expiry date, so gate on `is_pro`, never on this column.
     plan: Mapped[str] = mapped_column(String(20), default="free")
+    # Null on a pro plan means it does not expire.
+    plan_expires_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), default=None
+    )
     is_admin: Mapped[bool] = mapped_column(Boolean, default=False)
-    ai_quota_used: Mapped[int] = mapped_column(Integer, default=0)
 
-    # One logo per user rather than a copy on every invoice — a 2 MB logo
-    # base64-encoded onto each row would dominate the table. The trade-off is
-    # that re-downloading an old invoice picks up the current logo.
+    # The default logo for new invoices. What a saved invoice prints is its own
+    # `logo_id`, so changing this does not alter invoices already sent.
     logo_data_uri: Mapped[str | None] = mapped_column(Text, default=None)
 
     # Default sender block, so the "From" section is prefilled on every invoice.
     sender: Mapped[dict] = mapped_column(JSONB, default=dict)
 
-    next_invoice_seq: Mapped[int] = mapped_column(Integer, default=1)
+    # The number most recently used, which the next one counts on from. Kept
+    # here rather than read off the newest invoice so that deleting an invoice
+    # does not put its number back into circulation.
+    last_invoice_number: Mapped[str | None] = mapped_column(String(80), default=None)
 
     created_at: Mapped[datetime] = _created_at()
+
+    @property
+    def is_pro(self) -> bool:
+        if self.plan != "pro":
+            return False
+        if self.plan_expires_at is None:
+            return True
+        grace = timedelta(days=settings.plan_grace_days)
+        return datetime.now(UTC) < self.plan_expires_at + grace
+
+    @property
+    def has_password(self) -> bool:
+        return self.password_hash is not None
+
+    @property
+    def effective_plan(self) -> str:
+        return "pro" if self.is_pro else "free"
 
     clients: Mapped[list[Client]] = relationship(
         back_populates="user", cascade="all, delete-orphan"
@@ -94,12 +118,7 @@ class User(Base):
 
 
 class PasswordResetToken(Base):
-    """Reset tokens.
-
-    The token mechanism exists now; delivery does not — there is no email
-    provider in this phase, so an admin issues these from the dashboard. When
-    email arrives, only the sending call needs adding.
-    """
+    """Reset tokens. Only the hash is stored; the token itself is emailed."""
 
     __tablename__ = "password_reset_tokens"
 
@@ -142,6 +161,39 @@ class LoginAttempt(Base):
         Index("ix_login_attempts_email_created", "email", "created_at"),
         Index("ix_login_attempts_ip_created", "ip", "created_at"),
     )
+
+
+class RateEvent(Base):
+    """One counted request, for limits where every attempt counts."""
+
+    __tablename__ = "rate_events"
+
+    id: Mapped[uuid.UUID] = _pk()
+    key: Mapped[str] = mapped_column(String(200))
+    created_at: Mapped[datetime] = _created_at()
+
+    __table_args__ = (Index("ix_rate_events_key_created", "key", "created_at"),)
+
+
+class Logo(Base):
+    """A logo some invoice was saved with.
+
+    Stored once per distinct image and shared between invoices: a 2 MB copy on
+    every invoice row would dominate the database, while one logo per user would
+    redraw old invoices whenever it changed.
+    """
+
+    __tablename__ = "logos"
+
+    id: Mapped[uuid.UUID] = _pk()
+    user_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE")
+    )
+    sha256: Mapped[str] = mapped_column(String(64))
+    data_uri: Mapped[str] = mapped_column(Text)
+    created_at: Mapped[datetime] = _created_at()
+
+    __table_args__ = (UniqueConstraint("user_id", "sha256", name="uq_logos_user_sha"),)
 
 
 class Client(Base):
@@ -197,9 +249,10 @@ class Invoice(Base):
 
     # Adjustment inputs, kept so the invoice can be reopened for editing.
     tax_type: Mapped[str] = mapped_column(String(10), default="none")
-    tax_value: Mapped[Decimal] = mapped_column(Numeric(12, 4), default=0)
+    # Wide because a flat adjustment is a whole amount in minor units.
+    tax_value: Mapped[Decimal] = mapped_column(Numeric(28, 8), default=0)
     discount_type: Mapped[str] = mapped_column(String(10), default="none")
-    discount_value: Mapped[Decimal] = mapped_column(Numeric(12, 4), default=0)
+    discount_value: Mapped[Decimal] = mapped_column(Numeric(28, 8), default=0)
 
     # Frozen results. Never recomputed on read.
     subtotal_minor: Mapped[int] = mapped_column(BigInteger, default=0)
@@ -211,6 +264,15 @@ class Invoice(Base):
 
     notes: Mapped[str] = mapped_column(Text, default="")
     terms: Mapped[str] = mapped_column(Text, default="")
+
+    # How it looks. Anything but the defaults only applies while on Pro.
+    page_size: Mapped[str] = mapped_column(
+        String(10), default="A4", server_default="A4"
+    )
+    style: Mapped[dict] = mapped_column(JSONB, default=dict, server_default="{}")
+    logo_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("logos.id", ondelete="SET NULL"), default=None
+    )
 
     # Unguessable so a hosted invoice URL can't be enumerated.
     share_token: Mapped[uuid.UUID] = mapped_column(
@@ -229,6 +291,7 @@ class Invoice(Base):
         cascade="all, delete-orphan",
         order_by="InvoiceItem.position",
     )
+    logo: Mapped[Logo | None] = relationship()
 
     __table_args__ = (
         # The history list is "my most recent invoices", so this is the index
@@ -250,11 +313,31 @@ class InvoiceItem(Base):
     position: Mapped[int] = mapped_column(Integer, default=0)
 
     description: Mapped[str] = mapped_column(Text, default="")
-    quantity: Mapped[Decimal] = mapped_column(Numeric(18, 4), default=1)
+    quantity: Mapped[Decimal] = mapped_column(Numeric(28, 8), default=1)
     rate_minor: Mapped[int] = mapped_column(BigInteger, default=0)
     amount_minor: Mapped[int] = mapped_column(BigInteger, default=0)
 
     invoice: Mapped[Invoice] = relationship(back_populates="items")
+
+
+class InvoiceEmail(Base):
+    """One row per invoice emailed. This is what the monthly limit counts, so it
+    outlives the invoice: deleting an invoice must not hand back the allowance.
+    """
+
+    __tablename__ = "invoice_emails"
+
+    id: Mapped[uuid.UUID] = _pk()
+    user_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE")
+    )
+    invoice_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("invoices.id", ondelete="SET NULL"), default=None
+    )
+    recipient: Mapped[str] = mapped_column(String(320))
+    created_at: Mapped[datetime] = _created_at()
+
+    __table_args__ = (Index("ix_invoice_emails_user_created", "user_id", "created_at"),)
 
 
 class RecurringSchedule(Base):
@@ -289,7 +372,7 @@ class AiUsageLog(Base):
 
     Written even when a call fails: a refused or errored request can still
     consume input tokens, and an unrecorded cost is one you cannot explain
-    when the bill arrives.
+    when the bill arrives. The quota is counted from these rows too.
     """
 
     __tablename__ = "ai_usage_log"
@@ -298,7 +381,7 @@ class AiUsageLog(Base):
     user_id: Mapped[uuid.UUID | None] = mapped_column(
         ForeignKey("users.id", ondelete="SET NULL"), default=None
     )
-    feature: Mapped[str] = mapped_column(String(40))  # generate|extract|rewrite
+    feature: Mapped[str] = mapped_column(String(40))  # extract|extract_file|rewrite
     model: Mapped[str] = mapped_column(String(60))
     input_tokens: Mapped[int] = mapped_column(Integer, default=0)
     output_tokens: Mapped[int] = mapped_column(Integer, default=0)

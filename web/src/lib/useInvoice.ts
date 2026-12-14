@@ -1,171 +1,338 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { z } from "zod";
 
-import { blankInvoice, blankLineItem } from "./invoice/defaults";
+import type { User } from "./auth";
+import { blankInvoice, blankLineItem, newId, withCurrency } from "./invoice/defaults";
+import { DEFAULT_STYLE, styleSchema } from "./invoice/style";
 import {
   invoiceSchema,
   type Invoice,
   type LineItem,
   type Party,
 } from "./invoice/types";
+import { fetchNextNumber, saveInvoice, type SavedInvoice, type WireInvoice } from "./saved";
 
-/** The shape /ai/extract returns: an invoice whose items carry no client id. */
-type ExtractedInvoice = Omit<Invoice, "items"> & {
-  items: Array<Omit<LineItem, "id">>;
-};
-
-const STORAGE_KEY = "invoice:draft:v1";
+const STORAGE_KEY = "invoice:draft:v2";
+/** Held the invoice alone, before accounts could save. */
+const OLD_STORAGE_KEY = "invoice:draft:v1";
 const SAVE_DEBOUNCE_MS = 400;
 
-export type SaveState = "idle" | "saving" | "saved";
+const STATUSES = ["draft", "sent", "paid", "overdue"] as const;
+
+const docSchema = z.object({
+  invoice: invoiceSchema,
+  style: styleSchema,
+  pageSize: z.enum(["A4", "Letter"]),
+  clientId: z.string().nullable(),
+  /** Where it lives on the account, or null if it was never saved to one. */
+  saved: z
+    .object({
+      id: z.string(),
+      ownerId: z.string(),
+      status: z.enum(STATUSES),
+      shareToken: z.string(),
+    })
+    .nullable(),
+  /** Edited since it was started, opened or last saved. */
+  dirty: z.boolean(),
+});
+export type Doc = z.infer<typeof docSchema>;
+
+export type LocalState = "idle" | "saving" | "saved";
+
+const EMPTY_PARTY: Party = {
+  name: "",
+  address: "",
+  email: "",
+  phone: "",
+  tax_number: "",
+};
+
+const blankDoc = (): Doc => ({
+  invoice: blankInvoice(),
+  style: DEFAULT_STYLE,
+  pageSize: "A4",
+  clientId: null,
+  saved: null,
+  dirty: false,
+});
 
 /**
- * Invoice state with autosave to localStorage.
+ * The invoice being edited.
  *
- * A guest has no account, so the browser is the only place their work lives.
- * Losing a half-finished invoice to an accidental refresh would undo the whole
- * "no signup required" premise, which is why this exists in the fast slice
- * rather than being deferred.
+ * Every change goes to localStorage, so a refresh never loses work, signed in
+ * or not. Saving to the account is separate and explicit: `saved` says where
+ * it went, and `dirty` whether it has moved on since.
  */
-export function useInvoice() {
-  const [invoice, setInvoice] = useState<Invoice | null>(null);
-  const [saveState, setSaveState] = useState<SaveState>("idle");
-  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+export function useInvoice(user: User | null, authLoading: boolean) {
+  const [doc, setDoc] = useState<Doc | null>(null);
+  /** The last version written to this browser, and whether that worked. */
+  const [stored, setStored] = useState<{ doc: Doc; ok: boolean } | null>(null);
+  const localState: LocalState =
+    doc && stored?.doc !== doc ? "saving" : stored?.ok ? "saved" : "idle";
 
-  // Restore on mount. Deliberately not during render: the server has no
-  // localStorage, and reading it while rendering causes a hydration mismatch.
+  // Wait for auth: what may be restored depends on who is signed in. Keyed on
+  // the id, so refreshing the user object doesn't run it again.
+  const userId = user?.id ?? null;
+  const userRef = useRef(user);
   useEffect(() => {
-    setInvoice(restore() ?? blankInvoice());
-  }, []);
+    userRef.current = user;
+  });
+  useEffect(() => {
+    if (authLoading) return;
+    setDoc((current) => forUser(current ?? restore() ?? blankDoc(), userRef.current));
+  }, [authLoading, userId]);
 
+  // A fresh draft on an account takes the next free number.
+  const needsNumber =
+    userId !== null &&
+    doc !== null &&
+    doc.saved === null &&
+    doc.invoice.number === blankInvoice().number;
   useEffect(() => {
-    if (!invoice) return;
-    setSaveState("saving");
-    if (timer.current) clearTimeout(timer.current);
-    timer.current = setTimeout(() => {
-      try {
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(invoice));
-        setSaveState("saved");
-      } catch {
-        // Private mode or a full quota — the editor still works in memory.
-        setSaveState("idle");
-      }
-    }, SAVE_DEBOUNCE_MS);
+    if (!needsNumber) return;
+    let cancelled = false;
+    fetchNextNumber()
+      .then(({ number }) => {
+        if (cancelled) return;
+        setDoc((d) =>
+          d && !d.saved && d.invoice.number === blankInvoice().number
+            ? { ...d, invoice: { ...d.invoice, number } }
+            : d,
+        );
+      })
+      .catch(() => {
+        // The default stays. Saving reports a clash if there is one.
+      });
     return () => {
-      if (timer.current) clearTimeout(timer.current);
+      cancelled = true;
     };
-  }, [invoice]);
+  }, [needsNumber, userId]);
 
-  const update = useCallback((patch: Partial<Invoice>) => {
-    setInvoice((current) => (current ? { ...current, ...patch } : current));
-  }, []);
-
-  const updateItem = useCallback((id: string, patch: Partial<LineItem>) => {
-    setInvoice((current) =>
-      current
-        ? {
-            ...current,
-            items: current.items.map((item) =>
-              item.id === id ? { ...item, ...patch } : item,
-            ),
-          }
-        : current,
+  useEffect(() => {
+    if (!doc) return;
+    const timer = setTimeout(
+      () => setStored({ doc, ok: store(doc) }),
+      SAVE_DEBOUNCE_MS,
     );
+    return () => clearTimeout(timer);
+  }, [doc]);
+
+  const patch = useCallback((change: (doc: Doc) => Partial<Doc>) => {
+    setDoc((d) => (d ? { ...d, ...change(d), dirty: true } : d));
   }, []);
 
-  const addItem = useCallback(() => {
-    setInvoice((current) =>
-      current ? { ...current, items: [...current.items, blankLineItem()] } : current,
-    );
-  }, []);
+  const edit = useCallback(
+    (change: (invoice: Invoice) => Invoice) =>
+      patch((d) => ({ invoice: change(d.invoice) })),
+    [patch],
+  );
 
-  const removeItem = useCallback((id: string) => {
-    setInvoice((current) => {
-      if (!current) return current;
-      const items = current.items.filter((item) => item.id !== id);
-      // Never leave the table empty — an invoice with no rows can't be edited
-      // back into existence without a visible row to type into.
-      return { ...current, items: items.length ? items : [blankLineItem()] };
+  const update = useCallback(
+    (fields: Partial<Invoice>) => edit((inv) => ({ ...inv, ...fields })),
+    [edit],
+  );
+
+  const setCurrency = useCallback(
+    (currency: string) => edit((inv) => withCurrency(inv, currency)),
+    [edit],
+  );
+
+  const updateItem = useCallback(
+    (id: string, fields: Partial<LineItem>) =>
+      edit((inv) => ({
+        ...inv,
+        items: inv.items.map((i) => (i.id === id ? { ...i, ...fields } : i)),
+      })),
+    [edit],
+  );
+
+  const addItem = useCallback(
+    () => edit((inv) => ({ ...inv, items: [...inv.items, blankLineItem()] })),
+    [edit],
+  );
+
+  const removeItem = useCallback(
+    (id: string) =>
+      edit((inv) => {
+        const items = inv.items.filter((i) => i.id !== id);
+        // Never leave the table empty — an invoice with no rows can't be edited
+        // back into existence without a visible row to type into.
+        return { ...inv, items: items.length ? items : [blankLineItem()] };
+      }),
+    [edit],
+  );
+
+  const moveItem = useCallback(
+    (id: string, direction: -1 | 1) =>
+      edit((inv) => {
+        const index = inv.items.findIndex((i) => i.id === id);
+        const target = index + direction;
+        if (index < 0 || target < 0 || target >= inv.items.length) return inv;
+        const items = [...inv.items];
+        [items[index], items[target]] = [items[target], items[index]];
+        return { ...inv, items };
+      }),
+    [edit],
+  );
+
+  const applyExtracted = useCallback(
+    (draft: WireInvoice) => edit((inv) => mergeExtracted(inv, draft)),
+    [edit],
+  );
+
+  /** Start again from a blank invoice with the account's details filled in. */
+  const reset = useCallback(() => setDoc(forUser(blankDoc(), userRef.current)), []);
+
+  /** Show an invoice from the account. */
+  const open = useCallback((saved: SavedInvoice) => {
+    const owner = userRef.current;
+    if (!owner) return;
+    setDoc({
+      invoice: fromWire(saved.invoice),
+      style: saved.style,
+      pageSize: saved.page_size,
+      clientId: saved.client_id,
+      saved: place(saved, owner.id),
+      dirty: false,
     });
   }, []);
 
-  const moveItem = useCallback((id: string, direction: -1 | 1) => {
-    setInvoice((current) => {
-      if (!current) return current;
-      const index = current.items.findIndex((item) => item.id === id);
-      const target = index + direction;
-      if (index < 0 || target < 0 || target >= current.items.length) return current;
-      const items = [...current.items];
-      [items[index], items[target]] = [items[target], items[index]];
-      return { ...current, items };
-    });
-  }, []);
-
-  const reset = useCallback(() => {
-    localStorage.removeItem(STORAGE_KEY);
-    setInvoice(blankInvoice());
+  /** Take on a new status without touching edits in progress. */
+  const setStatus = useCallback((status: Doc["saved"] & object) => {
+    setDoc((d) => (d?.saved ? { ...d, saved: status } : d));
   }, []);
 
   /**
-   * Merge an AI-extracted draft over the current invoice.
+   * Save to the account and return where it went.
    *
-   * A merge rather than a replace, because the two sides know different
-   * things. A photographed receipt rarely shows the user's own business
-   * details, and it never carries their logo — replacing wholesale would
-   * silently delete what they had already filled in, which is a worse outcome
-   * than a field the extraction left blank. So an extracted value wins only
-   * where it is actually present.
-   *
-   * Line items are the exception: they are the substance of the extraction,
-   * so any items found replace the list outright. Merging them positionally
-   * would interleave two unrelated sets of work.
+   * Anything typed while the request was in flight is kept and still counts as
+   * unsaved, which is why the document is compared rather than replaced.
    */
-  const applyExtracted = useCallback((draft: ExtractedInvoice) => {
-    setInvoice((current) => {
-      const base = current ?? blankInvoice();
-      const items = draft.items
-        .filter((item) => item.description || item.rate_minor)
-        .map((item) => ({
-          ...blankLineItem(),
-          description: item.description,
-          quantity: item.quantity,
-          rate_minor: item.rate_minor,
-        }));
+  const save = useCallback(async (): Promise<NonNullable<Doc["saved"]>> => {
+    const owner = userRef.current;
+    if (!doc || !owner) throw new Error("Nothing to save");
+    const saved = await saveInvoice(doc, doc.saved?.id);
+    const where = place(saved, owner.id);
+    setDoc((d) =>
+      d
+        ? {
+            ...d,
+            saved: where,
+            dirty: d.invoice !== doc.invoice,
+            // The server fills in a number that was left blank.
+            invoice: d.invoice.number.trim()
+              ? d.invoice
+              : { ...d.invoice, number: saved.invoice.number },
+          }
+        : d,
+    );
+    return where;
+  }, [doc]);
 
-      return {
-        ...base,
-        number: draft.number || base.number,
-        currency: draft.currency || base.currency,
-        issue_date: draft.issue_date ?? base.issue_date,
-        due_date: draft.due_date ?? base.due_date,
-        payment_terms: draft.payment_terms || base.payment_terms,
-        sender: mergeParty(base.sender, draft.sender),
-        client: mergeParty(base.client, draft.client),
-        items: items.length ? items : base.items,
-        tax: draft.tax.type === "none" ? base.tax : draft.tax,
-        discount: draft.discount.type === "none" ? base.discount : draft.discount,
-        shipping_minor: draft.shipping_minor || base.shipping_minor,
-        amount_paid_minor: draft.amount_paid_minor || base.amount_paid_minor,
-        notes: draft.notes || base.notes,
-        terms: draft.terms || base.terms,
-        // Never carried by an extraction — the logo is the user's, not the
-        // document's.
-        logo_data_uri: base.logo_data_uri,
-      };
-    });
+  /** It is gone from the account, so the next save makes a new copy. */
+  const detach = useCallback(() => {
+    setDoc((d) => (d ? { ...d, saved: null, dirty: true } : d));
   }, []);
 
   return {
-    invoice,
-    saveState,
+    doc,
+    localState,
+    patch,
     update,
+    setCurrency,
     updateItem,
     addItem,
     removeItem,
     moveItem,
-    reset,
     applyExtracted,
+    reset,
+    open,
+    setStatus,
+    save,
+    detach,
+  };
+}
+
+const place = (saved: SavedInvoice, ownerId: string) => ({
+  id: saved.id,
+  ownerId,
+  status: saved.status,
+  shareToken: saved.share_token,
+});
+
+const fromWire = (invoice: WireInvoice): Invoice => ({
+  ...invoice,
+  items: invoice.items.length
+    ? invoice.items.map((item) => ({ ...item, id: newId() }))
+    : [blankLineItem()],
+});
+
+/**
+ * Fit a document to whoever is signed in.
+ *
+ * A shared computer is the case to get right: one person's invoice must not be
+ * on screen for the next. Edits survive being signed out, since a session can
+ * expire mid-way, but never a change to a different account.
+ */
+function forUser(doc: Doc, user: User | null): Doc {
+  if (doc.saved && doc.saved.ownerId !== user?.id) {
+    doc = !user && doc.dirty ? { ...doc, saved: null, clientId: null } : blankDoc();
+  }
+  if (!user || doc.saved) return doc;
+
+  const { invoice } = doc;
+  const senderBlank = Object.values(invoice.sender).every((v) => !v);
+  return {
+    ...doc,
+    invoice: {
+      ...invoice,
+      sender: senderBlank ? { ...EMPTY_PARTY, ...user.sender } : invoice.sender,
+      logo_data_uri: invoice.logo_data_uri ?? user.logo_data_uri,
+    },
+  };
+}
+
+/** Whether there is anything in it worth keeping. */
+export function hasContent(invoice: Invoice): boolean {
+  return Boolean(
+    invoice.client.name || invoice.items.some((i) => i.description || i.rate_minor),
+  );
+}
+
+/**
+ * Merge an AI-extracted draft over the current invoice.
+ *
+ * A merge rather than a replace, because the two sides know different things.
+ * A photographed receipt rarely shows the user's own business details, and it
+ * never carries their logo — replacing wholesale would silently delete what
+ * they had already filled in. So an extracted value wins only where it is
+ * actually present.
+ *
+ * Line items are the exception: they are the substance of the extraction, so
+ * any found replace the list outright. Merging them positionally would
+ * interleave two unrelated sets of work.
+ */
+function mergeExtracted(current: Invoice, draft: WireInvoice): Invoice {
+  const base = withCurrency(current, draft.currency || current.currency);
+  const items = draft.items.filter((i) => i.description || i.rate_minor);
+  return {
+    ...base,
+    number: draft.number || base.number,
+    issue_date: draft.issue_date ?? base.issue_date,
+    due_date: draft.due_date ?? base.due_date,
+    payment_terms: draft.payment_terms || base.payment_terms,
+    sender: mergeParty(base.sender, draft.sender),
+    client: mergeParty(base.client, draft.client),
+    items: items.length ? items.map((i) => ({ ...i, id: newId() })) : base.items,
+    tax: draft.tax.type === "none" ? base.tax : draft.tax,
+    discount: draft.discount.type === "none" ? base.discount : draft.discount,
+    shipping_minor: draft.shipping_minor || base.shipping_minor,
+    amount_paid_minor: draft.amount_paid_minor || base.amount_paid_minor,
+    notes: draft.notes || base.notes,
+    terms: draft.terms || base.terms,
   };
 }
 
@@ -180,16 +347,43 @@ function mergeParty(base: Party, extracted: Party): Party {
   };
 }
 
-function restore(): Invoice | null {
+function store(doc: Doc): boolean {
   try {
-    const raw = localStorage.getItem(STORAGE_KEY);
-    if (!raw) return null;
-    // Validate rather than trust: a draft saved by an older build of the app
-    // may not match the current schema, and a half-parsed invoice is worse
-    // than a fresh one.
-    const parsed = invoiceSchema.safeParse(JSON.parse(raw));
-    return parsed.success ? parsed.data : null;
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(doc));
+    localStorage.removeItem(OLD_STORAGE_KEY);
+    return true;
   } catch {
-    return null;
+    // Private mode or a full quota — the editor still works in memory.
+    return false;
   }
+}
+
+/** Forget the local draft. For signing out. */
+export function clearLocalDraft(): void {
+  try {
+    localStorage.removeItem(STORAGE_KEY);
+    localStorage.removeItem(OLD_STORAGE_KEY);
+  } catch {
+    // Nothing was stored if storage is unavailable.
+  }
+}
+
+/**
+ * Validated rather than trusted: a draft written by an older build may not
+ * match the current shape, and a half-parsed invoice is worse than a new one.
+ */
+function restore(): Doc | null {
+  const read = (key: string): unknown => {
+    try {
+      return JSON.parse(localStorage.getItem(key) ?? "null");
+    } catch {
+      return null;
+    }
+  };
+  const doc = docSchema.safeParse(read(STORAGE_KEY));
+  if (doc.success) return doc.data;
+  const old = invoiceSchema.safeParse(read(OLD_STORAGE_KEY));
+  return old.success
+    ? { ...blankDoc(), invoice: old.data, dirty: hasContent(old.data) }
+    : null;
 }

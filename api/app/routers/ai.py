@@ -7,24 +7,29 @@ money per call is a bill waiting to happen.
 
 from __future__ import annotations
 
-import logging
 from typing import Annotated
 
 from fastapi import APIRouter, File, Form, HTTPException, UploadFile, status
 
 from app.auth.deps import CurrentUser, SessionDep
 from app.config import settings
-from app.schemas.ai import AiStatus, ExtractResponse, ExtractTextRequest
+from app.models import AiUsageLog
+from app.schemas.ai import (
+    AiStatus,
+    ExtractResponse,
+    ExtractTextRequest,
+    RewriteRequest,
+    RewriteResponse,
+)
 from app.services.ai import usage
 from app.services.ai.extract import (
     SUPPORTED_UPLOAD_TYPES,
-    AiNotConfigured,
     ExtractionFailed,
-    ExtractionResult,
     extract_invoice,
+    rewrite_description,
+    sniff_type,
 )
-
-logger = logging.getLogger(__name__)
+from app.services.plans import ai_limit
 
 router = APIRouter(prefix="/ai", tags=["ai"])
 
@@ -34,10 +39,11 @@ async def ai_status(user: CurrentUser, session: SessionDep):
     """What the UI needs to decide whether to offer the feature at all."""
     return AiStatus(
         configured=bool(settings.anthropic_api_key),
-        model=settings.ai_model,
-        monthly_quota=settings.ai_monthly_quota,
-        quota_remaining=await usage.remaining_this_month(session, user),
+        quota=ai_limit(user),
+        quota_remaining=await usage.remaining(session, user),
+        quota_period="month" if user.is_pro else "lifetime",
         max_upload_mb=round(settings.ai_max_upload_bytes / 1_048_576, 1),
+        max_text_chars=settings.ai_max_text_chars,
     )
 
 
@@ -46,8 +52,7 @@ async def extract_from_text(
     body: ExtractTextRequest, user: CurrentUser, session: SessionDep
 ):
     """Describe a job in plain words; get back a draft invoice."""
-    await _check_quota(session, user)
-    return await _run(session, user, feature="extract", text=body.text)
+    return await _extract(session, user, feature="extract", text=body.text)
 
 
 @router.post("/extract-file", response_model=ExtractResponse)
@@ -55,7 +60,7 @@ async def extract_from_file(
     user: CurrentUser,
     session: SessionDep,
     file: Annotated[UploadFile, File()],
-    text: Annotated[str, Form()] = "",
+    text: Annotated[str, Form(max_length=settings.ai_max_text_chars)] = "",
 ):
     """Upload a photo or PDF; get back a draft invoice.
 
@@ -63,7 +68,7 @@ async def extract_from_file(
     Traders", "ignore the second page") — often the difference between a
     usable draft and a near miss.
     """
-    await _check_quota(session, user)
+    _require_configured()
 
     media_type = (file.content_type or "").split(";")[0].strip().lower()
     if media_type not in SUPPORTED_UPLOAD_TYPES:
@@ -77,15 +82,22 @@ async def extract_from_file(
     data = await file.read(settings.ai_max_upload_bytes + 1)
     if len(data) > settings.ai_max_upload_bytes:
         raise HTTPException(
-            status_code=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE,
+            status_code=status.HTTP_413_CONTENT_TOO_LARGE,
             detail=f"That file is over {settings.ai_max_upload_bytes // 1_048_576} MB.",
         )
     if not data:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST, detail="That file is empty."
         )
+    # The browser's label is only a claim. Check the bytes before paying to
+    # have the AI reject them.
+    if sniff_type(data) != media_type:
+        raise HTTPException(
+            status_code=status.HTTP_415_UNSUPPORTED_MEDIA_TYPE,
+            detail="That file is damaged or isn't really a PDF or image.",
+        )
 
-    return await _run(
+    return await _extract(
         session,
         user,
         feature="extract_file",
@@ -94,23 +106,35 @@ async def extract_from_file(
     )
 
 
-async def _check_quota(session: SessionDep, user: CurrentUser) -> None:
+@router.post("/rewrite", response_model=RewriteResponse)
+async def rewrite(body: RewriteRequest, user: CurrentUser, session: SessionDep):
+    """Turn "fixed sink" into something that reads well on an invoice."""
+    _require_configured()
+    entry = await usage.claim(session, user, feature="rewrite")
+    try:
+        text, cost = await rewrite_description(body.text)
+    except Exception as exc:
+        raise await _record_failure(session, entry, exc) from exc
+    await usage.settle(
+        session,
+        entry,
+        input_tokens=cost.input_tokens,
+        output_tokens=cost.output_tokens,
+    )
+    return RewriteResponse(
+        text=text, quota_remaining=await usage.remaining(session, user)
+    )
+
+
+def _require_configured() -> None:
     if not settings.anthropic_api_key:
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
             detail="AI features are not configured on this server.",
         )
-    if await usage.remaining_this_month(session, user) <= 0:
-        raise HTTPException(
-            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
-            detail=(
-                f"You've used all {settings.ai_monthly_quota} AI extractions "
-                "this month. Your quota resets on the 1st."
-            ),
-        )
 
 
-async def _run(
+async def _extract(
     session: SessionDep,
     user: CurrentUser,
     *,
@@ -118,37 +142,38 @@ async def _run(
     text: str | None = None,
     upload: tuple[bytes, str] | None = None,
 ) -> ExtractResponse:
-    """Call the model, and record the attempt either way."""
+    _require_configured()
+    entry = await usage.claim(session, user, feature=feature)
     try:
-        result: ExtractionResult = await extract_invoice(text=text, upload=upload)
-    except AiNotConfigured:
-        raise HTTPException(
-            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-            detail="AI features are not configured on this server.",
-        ) from None
-    except ExtractionFailed as exc:
-        # Bill the attempt. A failed call still consumed input tokens, and the
-        # quota exists to bound retries as much as successes.
-        await usage.record(
-            session, user=user, feature=feature, succeeded=False, error=str(exc)
-        )
-        await session.commit()
-        raise HTTPException(
-            status_code=status.HTTP_502_BAD_GATEWAY, detail=str(exc)
-        ) from exc
-
-    await usage.record(
+        result = await extract_invoice(text=text, upload=upload)
+    except Exception as exc:
+        raise await _record_failure(session, entry, exc) from exc
+    await usage.settle(
         session,
-        user=user,
-        feature=feature,
+        entry,
         input_tokens=result.input_tokens,
         output_tokens=result.output_tokens,
     )
-    await session.flush()
-
     return ExtractResponse(
         invoice=result.invoice,
         confidence=result.confidence,
         warnings=result.warnings,
-        quota_remaining=await usage.remaining_this_month(session, user),
+        quota_remaining=await usage.remaining(session, user),
     )
+
+
+async def _record_failure(
+    session: SessionDep, entry: AiUsageLog, exc: Exception
+) -> Exception:
+    """Settle the claim for a call that failed, and return what to raise."""
+    failed = exc if isinstance(exc, ExtractionFailed) else None
+    await usage.settle(
+        session,
+        entry,
+        input_tokens=failed.input_tokens if failed else 0,
+        output_tokens=failed.output_tokens if failed else 0,
+        error=str(exc) or type(exc).__name__,
+    )
+    if failed is None:
+        return exc
+    return HTTPException(status_code=status.HTTP_502_BAD_GATEWAY, detail=str(exc))

@@ -1,0 +1,87 @@
+import { LegalPage } from "@/components/LegalPage";
+import { AD_CLIENT } from "@/lib/ads";
+
+export const metadata = {
+  title: "Privacy policy",
+  description: "What this site stores, why, who else handles it, and how to remove it.",
+  alternates: { canonical: "/privacy" },
+};
+
+export default function PrivacyPage() {
+  return (
+    <LegalPage title="Privacy">
+      <h2>Without an account</h2>
+      <p>
+        Your draft invoice is kept in your own browser. When you download a PDF, the
+        invoice is sent to our server to make the file and is not stored there
+        afterwards.
+      </p>
+
+      <h2>With an account</h2>
+      <p>We store:</p>
+      <ul>
+        <li>your email address, name, and a scrambled (hashed) form of your password;</li>
+        <li>the business details, logo, invoices and clients you save;</li>
+        <li>
+          a record of each AI request and each invoice you email, so that limits can be
+          applied.
+        </li>
+      </ul>
+      <p>
+        If you sign in with Google, we receive your name and email address from Google. We
+        never see your Google password.
+      </p>
+
+      <h2>AI features</h2>
+      <p>
+        When you use an AI feature, the text or file you provide is sent to Anthropic,
+        which runs the AI model, so that it can read it. We do not keep the files you
+        upload. Don&apos;t upload anything you aren&apos;t allowed to share.
+      </p>
+
+      <h2>Shared invoices</h2>
+      <p>
+        Each saved invoice has a private link. Anyone you give it to can view that
+        invoice. Deleting the invoice stops the link working.
+      </p>
+
+      <h2>Security records</h2>
+      <p>
+        To stop password guessing and abuse we briefly record the network address and email
+        used to sign in, sign up, or request a password reset.
+      </p>
+
+      <h2>Cookies</h2>
+      <p>
+        We set one cookie to keep you signed in. Your browser also stores your draft and
+        your light or dark theme choice. The site can&apos;t work properly without these.
+      </p>
+      {AD_CLIENT && (
+        <p>
+          Free pages show ads from Google. Google and its partners may use cookies to
+          choose and measure them. Ads are only personalized if you allow it, and you can
+          change your answer from “Cookie settings” at the bottom of any page. See{" "}
+          <a href="https://policies.google.com/technologies/partner-sites">
+            how Google uses this information
+          </a>
+          .
+        </p>
+      )}
+
+      <h2>Who else handles your data</h2>
+      <p>
+        We use other companies to run the site: hosting and database providers, SendGrid to
+        send email, and Anthropic for AI features. They handle data only to provide those
+        services. We do not sell your data.
+      </p>
+
+      <h2>Your choices</h2>
+      <p>
+        In <a href="/settings">Settings</a> you can correct your details, download
+        everything we hold about you, or delete your account. Deleting it removes your
+        details, invoices and clients straight away. Backups may hold a copy for a limited
+        time after that.
+      </p>
+    </LegalPage>
+  );
+}

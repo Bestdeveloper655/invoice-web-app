@@ -2,12 +2,12 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useSyncExternalStore, useState } from "react";
 
 import { AuthCard, AuthLink } from "@/components/AuthCard";
 import { useAuth } from "@/components/AuthProvider";
 import { isTooShort, PasswordField } from "@/components/PasswordField";
-import { ApiError } from "@/lib/api";
+import { messageFor } from "@/lib/api";
 import { login, signup } from "@/lib/auth";
 
 /**
@@ -20,7 +20,8 @@ import { login, signup } from "@/lib/auth";
 export function AuthForm({ mode }: { mode: "login" | "signup" }) {
   const isSignup = mode === "signup";
   const router = useRouter();
-  const { setUser } = useAuth();
+  const { setUser, config } = useAuth();
+  const googleError = useGoogleError();
 
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
@@ -42,13 +43,10 @@ export function AuthForm({ mode }: { mode: "login" | "signup" }) {
         ? await signup({ email, password, name: name.trim() })
         : await login({ email, password });
       setUser(user);
-      router.push("/");
+      // `welcome` tells the editor to save the invoice they came in with.
+      router.push(isSignup ? "/?welcome=1" : "/");
     } catch (err) {
-      setError(
-        err instanceof ApiError
-          ? err.message
-          : "Could not reach the server. Is the API running on port 8000?",
-      );
+      setError(messageFor(err));
       setSubmitting(false);
     }
   }
@@ -58,10 +56,10 @@ export function AuthForm({ mode }: { mode: "login" | "signup" }) {
       title={isSignup ? "Create your account" : "Welcome back"}
       lead={
         isSignup
-          ? "Keep your invoice history, save clients, and use the AI features."
-          : "Sign in to reach your invoices and saved clients."
+          ? "Save your invoices, reuse your details, and try the AI features."
+          : "Sign in to reach your saved invoices."
       }
-      error={error}
+      error={error ?? googleError}
       footer={
         <>
           {isSignup ? "Already have an account? " : "New here? "}
@@ -71,7 +69,21 @@ export function AuthForm({ mode }: { mode: "login" | "signup" }) {
         </>
       }
     >
-      <form onSubmit={handleSubmit} noValidate>
+      {config.google && (
+        <>
+          <a href="/api/auth/google/start" className="btn btn-ghost h-11 w-full text-[14px]">
+            Continue with Google
+          </a>
+          <p
+            className="my-4 text-center text-[12px]"
+            style={{ color: "var(--form-label)" }}
+          >
+            or use your email
+          </p>
+        </>
+      )}
+
+      <form onSubmit={handleSubmit}>
         {isSignup && (
           <div className="mb-4">
             <label className="input-label" htmlFor="name">
@@ -143,4 +155,19 @@ export function AuthForm({ mode }: { mode: "login" | "signup" }) {
       </form>
     </AuthCard>
   );
+}
+
+const noop = () => () => {};
+
+/** Why a Google sign-in came back here, from the address the API sent us to. */
+function useGoogleError(): string | null {
+  const outcome = useSyncExternalStore(
+    noop,
+    () => new URLSearchParams(window.location.search).get("google"),
+    () => null,
+  );
+  if (outcome === "unverified") {
+    return "Google hasn't verified that email address. Sign up with a password instead.";
+  }
+  return outcome ? "Google sign-in didn't finish. Try again." : null;
 }
