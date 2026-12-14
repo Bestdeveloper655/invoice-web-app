@@ -203,7 +203,7 @@ async def _issue_reset(
         )
     )
 
-    # Send after the response, not before it. Waiting on SendGrid would add its
+    # Send after the response, not before it. Waiting on Resend would add its
     # round trip only to the branch where the account exists, and a reply that
     # is reliably slower for real addresses is an enumeration oracle of its own
     # — the thing this endpoint's identical wording is there to prevent.

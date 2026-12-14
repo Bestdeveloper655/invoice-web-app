@@ -4,7 +4,14 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { z } from "zod";
 
 import type { User } from "./auth";
-import { blankInvoice, blankLineItem, newId, withCurrency } from "./invoice/defaults";
+import {
+  addDays,
+  blankInvoice,
+  blankLineItem,
+  localDate,
+  newId,
+  withCurrency,
+} from "./invoice/defaults";
 import { KINDS } from "./invoice/documents";
 import { DEFAULT_STYLE, styleSchema } from "./invoice/style";
 import {
@@ -226,9 +233,9 @@ export function useInvoice(user: User | null, authLoading: boolean) {
   );
 
   const applyExtracted = useCallback(
-    (draft: WireInvoice) =>
+    (draft: WireInvoice, daysToPay: number | null) =>
       patch((d) => ({
-        invoice: mergeExtracted(d.invoice, draft),
+        invoice: mergeExtracted(d.invoice, draft, daysToPay),
         autoNumber: d.autoNumber && !draft.number,
       })),
     [patch],
@@ -372,14 +379,23 @@ export function hasContent(invoice: Invoice): boolean {
  * any found replace the list outright. Merging them positionally would
  * interleave two unrelated sets of work.
  */
-function mergeExtracted(current: Invoice, draft: WireInvoice): Invoice {
+function mergeExtracted(
+  current: Invoice,
+  draft: WireInvoice,
+  daysToPay: number | null,
+): Invoice {
   const base = withCurrency(current, draft.currency || current.currency);
   const items = draft.items.filter((i) => i.description || i.rate_minor);
+  const issued = draft.issue_date ?? base.issue_date ?? localDate();
+  // Without this, "due in 30 days" would sit beside the form's own default date.
+  const due =
+    draft.due_date ??
+    (daysToPay === null ? base.due_date : addDays(issued, daysToPay));
   return {
     ...base,
     number: draft.number || base.number,
-    issue_date: draft.issue_date ?? base.issue_date,
-    due_date: draft.due_date ?? base.due_date,
+    issue_date: draft.issue_date ?? (daysToPay === null ? base.issue_date : issued),
+    due_date: due,
     payment_terms: draft.payment_terms || base.payment_terms,
     sender: mergeParty(base.sender, draft.sender),
     client: mergeParty(base.client, draft.client),

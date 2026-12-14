@@ -23,6 +23,9 @@ class ExtractResponse(BaseModel):
     invoice: Invoice
     confidence: str
     warnings: list[str]
+    # "Net 30", as a number. The editor turns it into a due date, since it knows
+    # the invoice's date and what day it is for the user.
+    days_to_pay: int | None
     quota_remaining: int
 
 

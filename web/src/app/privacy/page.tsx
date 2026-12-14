@@ -108,7 +108,7 @@ export default function PrivacyPage() {
 
       <h2>Who else handles your data</h2>
       <p>
-        We use other companies to run the site: hosting and database providers, SendGrid to
+        We use other companies to run the site: hosting and database providers, Resend to
         send email, and Anthropic for AI features. They handle data only to provide those
         services. We do not sell your data.
       </p>

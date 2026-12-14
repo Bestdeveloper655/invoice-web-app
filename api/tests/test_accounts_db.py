@@ -256,8 +256,8 @@ class TestEmailing:
         async def fake(**kwargs):
             sent.append(kwargs)
 
-        monkeypatch.setattr(settings, "mail_backend", "sendgrid")
-        monkeypatch.setattr(mailer, "_send_sendgrid", fake)
+        monkeypatch.setattr(settings, "mail_backend", "resend")
+        monkeypatch.setattr(mailer, "_send_resend", fake)
         return sent
 
     async def test_it_attaches_the_pdf_and_marks_it_sent(self, sign_up, outbox):
@@ -297,8 +297,8 @@ class TestEmailing:
         async def refuse(**kwargs):
             raise mailer.httpx.ConnectError("down")
 
-        monkeypatch.setattr(settings, "mail_backend", "sendgrid")
-        monkeypatch.setattr(mailer, "_send_sendgrid", refuse)
+        monkeypatch.setattr(settings, "mail_backend", "resend")
+        monkeypatch.setattr(mailer, "_send_resend", refuse)
         for _ in range(settings.free_emails_per_month + 1):
             assert (await me.post(path, json={"to": "c@example.com"})).status_code == 502
         assert (await me.get(f"/invoices/{saved['id']}")).json()["status"] == "draft"

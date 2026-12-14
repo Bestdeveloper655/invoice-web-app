@@ -56,6 +56,9 @@ export function AiPanel({ status, onRemaining, onRefresh, onExtracted }: Props) 
       setResult(extracted);
       onExtracted(extracted);
       onRemaining(extracted.quota_remaining);
+      // Left in place, this would be sent as context with whatever comes next.
+      setText("");
+      clearFile();
     } catch (err) {
       setError(messageFor(err));
       onRefresh();
