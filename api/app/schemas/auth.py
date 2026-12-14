@@ -2,7 +2,7 @@ import uuid
 
 from pydantic import BaseModel, EmailStr, Field, field_validator
 
-from app.schemas.invoice import Party
+from app.schemas.invoice import Party, check_logo
 
 
 def _check_password(v: str) -> str:
@@ -38,18 +38,15 @@ class UserOut(BaseModel):
     id: uuid.UUID
     email: EmailStr
     name: str
+    # What they are entitled to now, which is not always the stored plan. For a
+    # team member this, the sender and the logo are the team's.
     plan: str
     is_admin: bool
-    ai_quota_used: int
+    has_password: bool
     logo_data_uri: str | None
     sender: Party
-
-    @field_validator("sender", mode="before")
-    @classmethod
-    def _default_sender(cls, v):
-        return v or Party()
-
-    model_config = {"from_attributes": True}
+    # Set for a team member: whose account they are working in.
+    team_owner: str | None
 
 
 class ForgotPasswordRequest(BaseModel):
@@ -74,3 +71,11 @@ class UpdateProfileRequest(BaseModel):
     name: str | None = Field(default=None, max_length=200)
     sender: Party | None = None
     logo_data_uri: str | None = None
+
+    _check_logo = field_validator("logo_data_uri")(check_logo)
+
+
+class DeleteAccountRequest(BaseModel):
+    """The password, or the email address for an account without one."""
+
+    confirm: str = Field(max_length=320)

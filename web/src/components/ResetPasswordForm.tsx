@@ -7,7 +7,7 @@ import { useEffect, useState } from "react";
 import { AuthCard, AuthLink } from "@/components/AuthCard";
 import { useAuth } from "@/components/AuthProvider";
 import { isTooShort, MIN_PASSWORD, PasswordField } from "@/components/PasswordField";
-import { ApiError } from "@/lib/api";
+import { messageFor } from "@/lib/api";
 import { checkResetToken, resetPassword } from "@/lib/auth";
 
 type TokenState = "checking" | "valid" | "invalid";
@@ -24,17 +24,16 @@ export function ResetPasswordForm() {
   const { setUser } = useAuth();
   const token = useSearchParams().get("token") ?? "";
 
-  const [tokenState, setTokenState] = useState<TokenState>("checking");
+  const [tokenState, setTokenState] = useState<TokenState>(
+    token ? "checking" : "invalid",
+  );
   const [password, setPassword] = useState("");
   const [confirm, setConfirm] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
 
   useEffect(() => {
-    if (!token) {
-      setTokenState("invalid");
-      return;
-    }
+    if (!token) return;
     let cancelled = false;
     checkResetToken(token)
       .then((res) => {
@@ -66,11 +65,7 @@ export function ResetPasswordForm() {
       setUser(await resetPassword({ token, password }));
       router.push("/");
     } catch (err) {
-      setError(
-        err instanceof ApiError
-          ? err.message
-          : "Could not reach the server. Is the API running on port 8000?",
-      );
+      setError(messageFor(err));
       setSubmitting(false);
     }
   }

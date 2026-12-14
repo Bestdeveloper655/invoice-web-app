@@ -1,0 +1,94 @@
+/*
+ * The invoice document.
+ *
+ * One stylesheet for both the PDF and the on-screen preview. The PDF template
+ * inlines this file; the web app has a byte-identical copy at
+ * web/src/styles/invoice.css, and tests/test_render.py fails if they differ.
+ * Edit here, then copy it across.
+ *
+ * Every property the layout depends on is set explicitly, because the two
+ * hosts start from different defaults.
+ */
+.inv {
+  --accent: #111113;
+  box-sizing: border-box;
+  color: #1a1a1a;
+  font-size: 14px;
+  font-weight: 400;
+  letter-spacing: normal;
+  line-height: 1.45;
+  text-align: start;
+}
+.inv *, .inv *::before { box-sizing: border-box; }
+.inv h1, .inv p, .inv table { margin: 0; padding: 0; }
+/* Spaced-out or capitalised letters break joined scripts such as Arabic. */
+.inv[dir="rtl"] * { letter-spacing: 0 !important; }
+
+.inv.font-sans { font-family: "Helvetica Neue", Helvetica, Arial, "Liberation Sans", "Noto Sans", "Noto Sans Arabic", "Noto Sans Devanagari", sans-serif; }
+.inv.font-serif { font-family: Georgia, "Times New Roman", "Liberation Serif", "Noto Serif", "Noto Naskh Arabic", "Noto Serif Devanagari", serif; }
+.inv.font-mono { font-family: Menlo, Consolas, "Liberation Mono", "Noto Sans Mono", "Noto Sans Arabic", monospace; font-size: 13px; }
+
+.inv .head { display: flex; justify-content: space-between; align-items: flex-start; gap: 32px; margin-bottom: 32px; }
+.inv .head-main { min-width: 0; }
+.inv .logo { display: block; max-width: 200px; max-height: 64px; margin: 0 0 14px; }
+.inv h1 { font-size: 32px; font-weight: 700; letter-spacing: -0.5px; line-height: 1; color: var(--accent); }
+.inv .meta { flex-shrink: 0; max-width: 50%; text-align: end; font-size: 13px; color: #555; overflow-wrap: anywhere; }
+.inv .meta strong { color: #1a1a1a; font-size: 14px; font-weight: 700; }
+
+.inv .parties { display: flex; gap: 40px; margin-bottom: 32px; }
+.inv .party { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.inv .label { margin-bottom: 5px; font-size: 11px; letter-spacing: 0.6px; text-transform: uppercase; color: #767676; }
+.inv .party strong { display: block; margin-bottom: 3px; font-weight: 700; }
+.inv .party p { white-space: pre-line; font-size: 13px; color: #444; }
+
+.inv table { width: 100%; border-collapse: collapse; border-spacing: 0; }
+.inv .items { margin-bottom: 20px; }
+.inv .items th { padding: 0 0 8px; border-bottom: 2px solid var(--accent); font-size: 11px; font-weight: 600; letter-spacing: 0.6px; text-align: start; text-transform: uppercase; color: #767676; }
+.inv .items td { padding: 10px 0; border-bottom: 1px solid #e8e8ea; vertical-align: top; overflow-wrap: anywhere; white-space: pre-line; }
+.inv .items tr { break-inside: avoid; }
+.inv .items .num, .inv .totals .num { padding-inline-start: 16px; text-align: end; white-space: nowrap; overflow-wrap: normal; font-variant-numeric: tabular-nums; }
+
+.inv .totals { width: 300px; max-width: 100%; margin-inline-start: auto; break-inside: avoid; }
+.inv .totals td { padding: 5px 0; color: #444; }
+.inv .totals .num { color: #1a1a1a; }
+.inv .totals .grand td { border-top: 1px solid #ddd; padding-top: 9px; }
+.inv .totals .due td { border-top: 2px solid var(--accent); padding-top: 10px; font-size: 16px; font-weight: 700; color: #1a1a1a; }
+
+.inv .pay { margin-top: 16px; text-align: end; font-size: 13px; color: #555; break-inside: avoid; }
+.inv .pay a { display: inline-block; margin-inline-end: 8px; padding: 8px 16px; border-radius: 6px; background: var(--accent); color: var(--on-accent); font-weight: 700; text-decoration: none; }
+
+.inv .foot { display: flex; gap: 40px; margin-top: 40px; }
+.inv .foot section { flex: 1; min-width: 0; break-inside: avoid; overflow-wrap: anywhere; }
+.inv .foot p { white-space: pre-line; font-size: 12.5px; line-height: 1.5; color: #444; }
+.inv .made-with { margin-top: 44px; text-align: center; font-size: 11px; color: #8a8a8a; }
+
+/* Modern: a solid band of the accent colour. `--on-accent` is black or white,
+   whichever reads on the chosen colour. */
+.inv.tpl-modern .head { align-items: center; padding: 24px 26px; border-radius: 10px; background: var(--accent); color: var(--on-accent); }
+.inv.tpl-modern h1, .inv.tpl-modern .meta, .inv.tpl-modern .meta strong { color: var(--on-accent); }
+.inv.tpl-modern .logo { padding: 6px; border-radius: 6px; background: #fff; }
+.inv.tpl-modern .items th { padding: 9px 0; border-bottom: none; background: #f3f3f5; color: #444; }
+.inv.tpl-modern .items th:first-child, .inv.tpl-modern .items td:first-child { padding-inline-start: 12px; }
+.inv.tpl-modern .items th:last-child, .inv.tpl-modern .items td:last-child { padding-inline-end: 12px; }
+.inv.tpl-modern .totals td:first-child { padding-inline-start: 12px; }
+.inv.tpl-modern .totals td:last-child { padding-inline-end: 12px; }
+.inv.tpl-modern .totals .due td { padding: 10px 12px; border-top: none; background: var(--accent); color: var(--on-accent); }
+
+/* Minimal: hairlines and space, no heavy rules. */
+.inv.tpl-minimal .head { margin-bottom: 52px; }
+.inv.tpl-minimal h1 { font-size: 20px; font-weight: 400; letter-spacing: 3px; text-transform: uppercase; }
+.inv.tpl-minimal .parties { margin-bottom: 48px; }
+.inv.tpl-minimal .items th { border-bottom: 1px solid #d5d5d8; font-weight: 400; }
+.inv.tpl-minimal .items td { padding: 13px 0; border-bottom: 1px solid #f0f0f2; }
+.inv.tpl-minimal .totals .due td { border-top: 1px solid var(--accent); font-weight: 600; color: var(--accent); }
+
+/* Narrow screens only: the printed page is always wider than this. */
+@container (max-width: 520px) {
+  .inv { font-size: 13px; }
+  .inv h1 { font-size: 25px; }
+  .inv .head { gap: 16px; margin-bottom: 24px; }
+  .inv .parties, .inv .foot { gap: 20px; }
+  .inv .parties { margin-bottom: 24px; }
+  .inv .items .num, .inv .totals .num { padding-inline-start: 8px; }
+  .inv .totals { width: 100%; }
+}

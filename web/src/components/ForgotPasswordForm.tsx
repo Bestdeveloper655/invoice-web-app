@@ -3,7 +3,7 @@
 import { useState } from "react";
 
 import { AuthCard, AuthLink } from "@/components/AuthCard";
-import { ApiError } from "@/lib/api";
+import { messageFor } from "@/lib/api";
 import { forgotPassword } from "@/lib/auth";
 
 /**
@@ -29,11 +29,7 @@ export function ForgotPasswordForm() {
       await forgotPassword({ email });
       setSent(true);
     } catch (err) {
-      setError(
-        err instanceof ApiError
-          ? err.message
-          : "Could not reach the server. Is the API running on port 8000?",
-      );
+      setError(messageFor(err));
     } finally {
       setSubmitting(false);
     }

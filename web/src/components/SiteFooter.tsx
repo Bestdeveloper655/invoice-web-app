@@ -1,5 +1,7 @@
 import Link from "next/link";
 
+import { CookieSettings } from "./CookieConsent";
+import { FooterSignUp } from "./FooterSignUp";
 import { Logo } from "./SiteHeader";
 
 /**
@@ -32,30 +34,24 @@ export function SiteFooter() {
               Product
             </h2>
             <ul className="space-y-2.5 text-[13.5px]">
-              <FooterLink href="/">New invoice</FooterLink>
+              <FooterLink href="/?new=1">New invoice</FooterLink>
               <FooterLink href="/history">Invoice history</FooterLink>
+              <FooterLink href="/pricing">Pricing</FooterLink>
+              <FooterLink href="/guides">Guides</FooterLink>
               <FooterLink href="/help">Help &amp; FAQ</FooterLink>
-              <FooterLink href="/login">Sign in</FooterLink>
+              <FooterLink href="/developers">API</FooterLink>
             </ul>
           </nav>
 
-          <div>
-            <h2 className="mb-2 text-[15px] font-semibold">Get started free</h2>
-            <p className="mb-4 max-w-[280px] text-[13px] leading-relaxed text-text-muted">
-              Create an account to keep your invoice history, save clients, and
-              use the AI features.
-            </p>
-            <Link href="/signup" className="btn btn-neon">
-              Sign up free
-            </Link>
-          </div>
+          <FooterSignUp />
         </div>
 
         <div className="mt-9 flex flex-wrap items-center gap-x-5 gap-y-2 border-t border-border pt-6 text-[12.5px] text-text-faint">
           <span>© {year} AI Invoice Generator. All rights reserved.</span>
           <span className="ml-auto flex flex-wrap gap-x-5 gap-y-2">
-            <FooterMinorLink href="/help">Privacy</FooterMinorLink>
-            <FooterMinorLink href="/help">Terms</FooterMinorLink>
+            <FooterMinorLink href="/privacy">Privacy</FooterMinorLink>
+            <FooterMinorLink href="/terms">Terms</FooterMinorLink>
+            <CookieSettings />
           </span>
         </div>
       </div>

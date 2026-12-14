@@ -79,6 +79,8 @@
 }
 
 .dark {
+  /* Date pickers, scrollbars and other browser-drawn parts. */
+  color-scheme: dark;
   --bg: #0b0714;
   --text: #ffffff;
   --text-muted: #c9c4dd;
@@ -297,309 +299,381 @@ body {
   z-index: 1;
 }
 
-/* ---------- Surfaces ---------- */
-
-.panel {
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: 16px;
-  box-shadow: var(--shadow-card);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
-}
-
 /*
- * The invoice sheet never themes, and is solid rather than glass. It stands in
- * for paper and the PDF is always pure white — even the #fafafa the rest of the
- * light theme uses would make the preview a slightly different colour from the
- * downloaded file.
+ * In the components layer so that Tailwind utilities on the same element win.
+ * Unlayered rules beat every utility, which left classes like `xl:hidden` on a
+ * `.btn` with no effect.
  */
-.sheet {
-  color-scheme: light;
-  --ink: #111113;
-  --ink-soft: #55575e;
-  --ink-faint: #9a9da6;
-  --rule: #e6e6e9;
-  --rule-strong: #111113;
-  background: #ffffff;
-  color: var(--ink);
+@layer components {
+  /* ---------- Surfaces ---------- */
+
+  .panel {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    box-shadow: var(--shadow-card);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+  }
+
+  /*
+   * The invoice sheet never themes, and is solid rather than glass. It stands in
+   * for paper and the PDF is always pure white — even the #fafafa the rest of the
+   * light theme uses would make the preview a slightly different colour from the
+   * downloaded file.
+   */
+  .sheet {
+    color-scheme: light;
+    background: #ffffff;
+    padding: 56px 52px;
+    /* Lets the document adapt to the preview's width, not the window's. */
+    container-type: inline-size;
+  }
+  @media (max-width: 640px) {
+    .sheet {
+      padding: 26px 20px;
+    }
+  }
+
+  /* ---------- The editing form ---------- */
+
+  /* Opaque and calm, so the fields inside it are the only thing competing for
+     attention. Not the glass `.panel` the rest of the page uses. */
+  .form-card {
+    background: var(--form-surface);
+    border: 1px solid var(--form-panel-border);
+    border-radius: 18px;
+    box-shadow: var(--shadow-card);
+    color: var(--form-text);
+  }
+
+  .input {
+    width: 100%;
+    height: 2.375rem;
+    padding: 0 0.75rem;
+    border-radius: 8px;
+    border: 1px solid var(--form-border);
+    background: var(--form-input-bg);
+    color: var(--form-text);
+    font-size: 0.84375rem;
+    font-family: inherit;
+    transition:
+      border-color 150ms ease,
+      box-shadow 150ms ease;
+  }
+  .input::placeholder {
+    color: var(--form-placeholder);
+  }
+  .input:hover:not(:focus):not(:disabled) {
+    border-color: var(--form-border-h);
+  }
+  .input:focus {
+    outline: none;
+    border-color: var(--form-focus);
+    box-shadow: var(--form-focus-glow);
+  }
+  textarea.input {
+    height: auto;
+    min-height: 4rem;
+    padding: 0.625rem 0.75rem;
+    line-height: 1.5;
+    resize: vertical;
+  }
+
+  /*
+   * Autofilled fields.
+   *
+   * When Chrome recognises a field as a name, address, email or phone it paints
+   * its own pale background using an internal rule that `background-color` cannot
+   * override — which is why only those fields turned white in dark mode while the
+   * line items and invoice number stayed dark.
+   *
+   * The workaround is to cover it: an inset box-shadow large enough to fill the
+   * control, plus `-webkit-text-fill-color`, since `color` is overridden too. The
+   * absurd transition duration stops Chrome re-applying its colour on focus —
+   * the property is technically still animating toward it, and never arrives.
+   */
+  .input:-webkit-autofill,
+  .input:-webkit-autofill:hover,
+  .input:-webkit-autofill:active {
+    -webkit-box-shadow: 0 0 0 1000px var(--form-input-bg) inset;
+    box-shadow: 0 0 0 1000px var(--form-input-bg) inset;
+    -webkit-text-fill-color: var(--form-text);
+    caret-color: var(--form-text);
+    transition: background-color 100000s ease-in-out 0s;
+  }
+
+  /* Focus needs both shadows: the cover-up and the focus ring. Listing only the
+     ring here would let the pale background back through. */
+  .input:-webkit-autofill:focus {
+    -webkit-box-shadow: 0 0 0 1000px var(--form-input-bg) inset, var(--form-focus-glow);
+    box-shadow: 0 0 0 1000px var(--form-input-bg) inset, var(--form-focus-glow);
+    -webkit-text-fill-color: var(--form-text);
+  }
+
+  /* Firefox spells it differently and honours ordinary properties. */
+  .input:autofill {
+    background: var(--form-input-bg);
+    color: var(--form-text);
+  }
+  .input-label {
+    display: block;
+    margin-bottom: 0.375rem;
+    font-size: 0.78125rem;
+    color: var(--form-label);
+  }
+
+  /* Dashed affordances — logo slot and add-line — pick up the focus colour on
+     hover so the form has one accent rather than several. */
+  .dashed-btn {
+    border: 1.5px dashed var(--form-border-h);
+    border-radius: 10px;
+    background: none;
+    color: var(--form-label);
+    font-family: inherit;
+    cursor: pointer;
+    transition:
+      border-color 150ms ease,
+      color 150ms ease;
+  }
+  .dashed-btn:hover {
+    border-color: var(--form-focus);
+    color: var(--form-focus);
+  }
+
+  /* Small actions under a line item. Always visible: hiding them until hover
+     puts them out of reach on a touch screen. */
+  .row-btn {
+    min-width: 2rem;
+    height: 2rem;
+    padding: 0 0.5rem;
+    border-radius: 6px;
+    background: none;
+    color: var(--form-label);
+    font-size: 12.5px;
+    cursor: pointer;
+  }
+  .row-btn:hover:not(:disabled) {
+    background: var(--form-panel-bg);
+    color: var(--form-text);
+  }
+  .row-btn:focus-visible {
+    outline: none;
+    box-shadow: var(--form-focus-glow);
+  }
+  .row-btn:disabled {
+    opacity: 0.3;
+    cursor: default;
+  }
+
+  /* Line items and the totals block share one recessed tone. */
+  .items-wrap {
+    border: 1px solid var(--form-panel-border);
+    border-radius: 10px;
+    overflow: hidden;
+  }
+  .items-head {
+    background: var(--form-panel-bg);
+    color: var(--form-label);
+  }
+  .totals-card {
+    background: var(--form-panel-bg);
+    border: 1px solid var(--form-panel-border);
+    border-radius: 10px;
+    align-self: start;
+  }
+
+  .grand-total {
+    color: var(--form-grand);
+    text-shadow: var(--form-grand-glow);
+  }
+
+  /* Off / % / Amt. The active state is a lift in tone rather than a filled
+     accent — three of these sitting in the totals block would shout otherwise. */
+  .seg {
+    display: inline-flex;
+    overflow: hidden;
+    border: 1px solid var(--form-border);
+    border-radius: 6px;
+  }
+  .seg button {
+    background: none;
+    border: none;
+    color: var(--form-label);
+    font-size: 11.5px;
+    padding: 3px 9px;
+    cursor: pointer;
+    font-family: inherit;
+    transition:
+      background-color 140ms ease,
+      color 140ms ease;
+  }
+  .seg button:hover {
+    color: var(--form-text);
+  }
+  .seg button[aria-pressed="true"] {
+    background: var(--form-input-bg);
+    color: var(--form-text);
+  }
+
+  /* ---------- Buttons ---------- */
+
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.4rem;
+    height: 2.25rem;
+    padding: 0 1.1rem;
+    border-radius: 999px;
+    font-size: 0.8125rem;
+    font-weight: 600;
+    border: 1px solid transparent;
+    font-family: inherit;
+    white-space: nowrap;
+    cursor: pointer;
+    transition:
+      transform 180ms ease,
+      box-shadow 180ms ease,
+      border-color 180ms ease,
+      color 180ms ease;
+  }
+
+  .btn-neon {
+    background: var(--btn-grad);
+    color: #ffffff;
+    box-shadow: var(--btn-shadow);
+  }
+  .btn-neon:hover:not(:disabled) {
+    transform: translateY(-2px);
+    box-shadow: 0 12px 40px rgba(17, 17, 19, 0.32);
+  }
+  .dark .btn-neon:hover:not(:disabled) {
+    box-shadow: 0 12px 40px rgba(255, 47, 179, 0.45);
+  }
+  .btn-neon:disabled {
+    opacity: 0.55;
+    cursor: not-allowed;
+    box-shadow: none;
+  }
+
+  .btn-ghost {
+    background: var(--surface-2);
+    border-color: var(--border-strong);
+    color: var(--text);
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+  }
+  .btn-ghost:hover:not(:disabled) {
+    border-color: var(--text);
+  }
+  .dark .btn-ghost:hover:not(:disabled) {
+    border-color: var(--tone-3);
+    box-shadow: 0 0 18px rgba(0, 229, 255, 0.28);
+  }
+
+  .btn-quiet {
+    color: var(--text-muted);
+  }
+  .btn-quiet:hover {
+    color: var(--text);
+  }
+
+  .btn:focus-visible {
+    outline: none;
+    box-shadow: 0 0 0 3px var(--ring);
+  }
+
+  /* ---------- Display type ---------- */
+
+  .display {
+    font-family: var(--font-archivo), var(--font-inter), sans-serif;
+  }
+
+  /*
+   * The headline is where the two identities diverge most.
+   *
+   * Light sets it as editorial ink: heavy, tight, lowercase, solid colour.
+   * Dark sets it as neon: lighter weight, wide tracking, gradient fill.
+   */
+  .hero-title {
+    font-family: var(--font-archivo), var(--font-inter), sans-serif;
+    color: var(--text);
+    text-transform: lowercase;
+    font-weight: 800;
+    letter-spacing: -0.02em;
+    line-height: 0.98;
+  }
+
+  .dark .hero-title {
+    text-transform: none;
+    font-weight: 600;
+    letter-spacing: 0.18em;
+    line-height: 1.08;
+    background: linear-gradient(100deg, #ffffff 35%, #d8b4fe 60%, #ff8ad4 85%);
+    -webkit-background-clip: text;
+    background-clip: text;
+    -webkit-text-fill-color: transparent;
+  }
+
+  .eyebrow {
+    font-size: 11.5px;
+    font-weight: 600;
+    text-transform: uppercase;
+    color: var(--text);
+    letter-spacing: 0.22em;
+  }
+  .dark .eyebrow {
+    color: var(--text-faint);
+    letter-spacing: 0.35em;
+  }
+
+  /* "Saved" — gunmetal in light, glowing mint in dark. */
+  .saved-tick {
+    color: var(--tone-4);
+    font-size: 11.5px;
+  }
+  .dark .saved-tick {
+    text-shadow: 0 0 8px rgba(61, 255, 200, 0.55);
+  }
 }
 
-/* ---------- The editing form ---------- */
+/* ---------- Long-form text: guides and legal pages ---------- */
 
-/* Opaque and calm, so the fields inside it are the only thing competing for
-   attention. Not the glass `.panel` the rest of the page uses. */
-.form-card {
-  background: var(--form-surface);
-  border: 1px solid var(--form-panel-border);
-  border-radius: 18px;
-  box-shadow: var(--shadow-card);
-  color: var(--form-text);
-}
-
-.input {
-  width: 100%;
-  height: 2.375rem;
-  padding: 0 0.75rem;
-  border-radius: 8px;
-  border: 1px solid var(--form-border);
-  background: var(--form-input-bg);
-  color: var(--form-text);
-  font-size: 0.84375rem;
-  font-family: inherit;
-  transition:
-    border-color 150ms ease,
-    box-shadow 150ms ease;
-}
-.input::placeholder {
-  color: var(--form-placeholder);
-}
-.input:hover:not(:focus):not(:disabled) {
-  border-color: var(--form-border-h);
-}
-.input:focus {
-  outline: none;
-  border-color: var(--form-focus);
-  box-shadow: var(--form-focus-glow);
-}
-textarea.input {
-  height: auto;
-  min-height: 4rem;
-  padding: 0.625rem 0.75rem;
-  line-height: 1.5;
-  resize: vertical;
-}
-
-/*
- * Autofilled fields.
- *
- * When Chrome recognises a field as a name, address, email or phone it paints
- * its own pale background using an internal rule that `background-color` cannot
- * override — which is why only those fields turned white in dark mode while the
- * line items and invoice number stayed dark.
- *
- * The workaround is to cover it: an inset box-shadow large enough to fill the
- * control, plus `-webkit-text-fill-color`, since `color` is overridden too. The
- * absurd transition duration stops Chrome re-applying its colour on focus —
- * the property is technically still animating toward it, and never arrives.
- */
-.input:-webkit-autofill,
-.input:-webkit-autofill:hover,
-.input:-webkit-autofill:active {
-  -webkit-box-shadow: 0 0 0 1000px var(--form-input-bg) inset;
-  box-shadow: 0 0 0 1000px var(--form-input-bg) inset;
-  -webkit-text-fill-color: var(--form-text);
-  caret-color: var(--form-text);
-  transition: background-color 100000s ease-in-out 0s;
-}
-
-/* Focus needs both shadows: the cover-up and the focus ring. Listing only the
-   ring here would let the pale background back through. */
-.input:-webkit-autofill:focus {
-  -webkit-box-shadow: 0 0 0 1000px var(--form-input-bg) inset, var(--form-focus-glow);
-  box-shadow: 0 0 0 1000px var(--form-input-bg) inset, var(--form-focus-glow);
-  -webkit-text-fill-color: var(--form-text);
-}
-
-/* Firefox spells it differently and honours ordinary properties. */
-.input:autofill {
-  background: var(--form-input-bg);
-  color: var(--form-text);
-}
-.input-label {
-  display: block;
-  margin-bottom: 0.375rem;
-  font-size: 0.78125rem;
-  color: var(--form-label);
-}
-
-/* Dashed affordances — logo slot and add-line — pick up the focus colour on
-   hover so the form has one accent rather than several. */
-.dashed-btn {
-  border: 1.5px dashed var(--form-border-h);
-  border-radius: 10px;
-  background: none;
-  color: var(--form-label);
-  font-family: inherit;
-  cursor: pointer;
-  transition:
-    border-color 150ms ease,
-    color 150ms ease;
-}
-.dashed-btn:hover {
-  border-color: var(--form-focus);
-  color: var(--form-focus);
-}
-
-/* Line items and the totals block share one recessed tone. */
-.items-wrap {
-  border: 1px solid var(--form-panel-border);
-  border-radius: 10px;
-  overflow: hidden;
-}
-.items-head {
-  background: var(--form-panel-bg);
-  color: var(--form-label);
-}
-.totals-card {
-  background: var(--form-panel-bg);
-  border: 1px solid var(--form-panel-border);
-  border-radius: 10px;
-  align-self: start;
-}
-
-.grand-total {
-  color: var(--form-grand);
-  text-shadow: var(--form-grand-glow);
-}
-
-/* Off / % / Amt. The active state is a lift in tone rather than a filled
-   accent — three of these sitting in the totals block would shout otherwise. */
-.seg {
-  display: inline-flex;
-  overflow: hidden;
-  border: 1px solid var(--form-border);
-  border-radius: 6px;
-}
-.seg button {
-  background: none;
-  border: none;
-  color: var(--form-label);
-  font-size: 11.5px;
-  padding: 3px 9px;
-  cursor: pointer;
-  font-family: inherit;
-  transition:
-    background-color 140ms ease,
-    color 140ms ease;
-}
-.seg button:hover {
-  color: var(--form-text);
-}
-.seg button[aria-pressed="true"] {
-  background: var(--form-input-bg);
-  color: var(--form-text);
-}
-
-/* ---------- Buttons ---------- */
-
-.btn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 0.4rem;
-  height: 2.25rem;
-  padding: 0 1.1rem;
-  border-radius: 999px;
-  font-size: 0.8125rem;
-  font-weight: 600;
-  border: 1px solid transparent;
-  font-family: inherit;
-  white-space: nowrap;
-  cursor: pointer;
-  transition:
-    transform 180ms ease,
-    box-shadow 180ms ease,
-    border-color 180ms ease,
-    color 180ms ease;
-}
-
-.btn-neon {
-  background: var(--btn-grad);
-  color: #ffffff;
-  box-shadow: var(--btn-shadow);
-}
-.btn-neon:hover:not(:disabled) {
-  transform: translateY(-2px);
-  box-shadow: 0 12px 40px rgba(17, 17, 19, 0.32);
-}
-.dark .btn-neon:hover:not(:disabled) {
-  box-shadow: 0 12px 40px rgba(255, 47, 179, 0.45);
-}
-.btn-neon:disabled {
-  opacity: 0.55;
-  cursor: not-allowed;
-  box-shadow: none;
-}
-
-.btn-ghost {
-  background: var(--surface-2);
-  border-color: var(--border-strong);
-  color: var(--text);
-  backdrop-filter: blur(8px);
-  -webkit-backdrop-filter: blur(8px);
-}
-.btn-ghost:hover:not(:disabled) {
-  border-color: var(--text);
-}
-.dark .btn-ghost:hover:not(:disabled) {
-  border-color: var(--tone-3);
-  box-shadow: 0 0 18px rgba(0, 229, 255, 0.28);
-}
-
-.btn-quiet {
-  color: var(--text-muted);
-}
-.btn-quiet:hover {
-  color: var(--text);
-}
-
-.btn:focus-visible {
-  outline: none;
-  box-shadow: 0 0 0 3px var(--ring);
-}
-
-/* ---------- Display type ---------- */
-
-.display {
-  font-family: var(--font-archivo), var(--font-inter), sans-serif;
-}
-
-/*
- * The headline is where the two identities diverge most.
- *
- * Light sets it as editorial ink: heavy, tight, lowercase, solid colour.
- * Dark sets it as neon: lighter weight, wide tracking, gradient fill.
- */
-.hero-title {
-  font-family: var(--font-archivo), var(--font-inter), sans-serif;
-  color: var(--text);
-  text-transform: lowercase;
-  font-weight: 800;
-  letter-spacing: -0.02em;
-  line-height: 0.98;
-}
-
-.dark .hero-title {
-  text-transform: none;
-  font-weight: 600;
-  letter-spacing: 0.18em;
-  line-height: 1.08;
-  background: linear-gradient(100deg, #ffffff 35%, #d8b4fe 60%, #ff8ad4 85%);
-  -webkit-background-clip: text;
-  background-clip: text;
-  -webkit-text-fill-color: transparent;
-}
-
-.eyebrow {
-  font-size: 11.5px;
-  font-weight: 600;
-  text-transform: uppercase;
-  color: var(--text);
-  letter-spacing: 0.22em;
-}
-.dark .eyebrow {
-  color: var(--text-faint);
-  letter-spacing: 0.35em;
-}
-
-/* "Saved" — gunmetal in light, glowing mint in dark. */
-.saved-tick {
-  color: var(--tone-4);
-  font-size: 11.5px;
-}
-.dark .saved-tick {
-  text-shadow: 0 0 8px rgba(61, 255, 200, 0.55);
+@layer components {
+  .prose {
+    font-size: 15px;
+    line-height: 1.7;
+    color: var(--text-muted);
+  }
+  .prose > * + * { margin-top: 1em; }
+  .prose h2 {
+    margin-top: 1.9em;
+    font-size: 19px;
+    font-weight: 700;
+    line-height: 1.3;
+    color: var(--text);
+  }
+  .prose > h2:first-child { margin-top: 0; }
+  .prose h3 { margin-top: 1.5em; font-weight: 700; color: var(--text); }
+  .prose strong { color: var(--text); }
+  .prose a { color: var(--text); text-decoration: underline; text-underline-offset: 2px; }
+  .prose pre {
+    overflow-x: auto;
+    padding: 16px;
+    border-radius: 10px;
+    border: 1px solid var(--border);
+    background: var(--input-bg);
+    font-size: 13px;
+    line-height: 1.55;
+  }
+  .prose code { color: var(--text); font-size: 0.92em; }
+  .prose ul { list-style: disc; padding-left: 1.3em; }
+  .prose ol { list-style: decimal; padding-left: 1.3em; }
+  .prose li + li { margin-top: 0.35em; }
+  .prose table { display: block; width: 100%; overflow-x: auto; border-collapse: collapse; font-size: 14px; }
+  .prose th, .prose td { padding: 8px 14px 8px 0; border-bottom: 1px solid var(--border); text-align: left; vertical-align: top; }
+  .prose th { color: var(--text); }
 }
 
 @media print {

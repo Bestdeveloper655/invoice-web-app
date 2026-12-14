@@ -30,7 +30,11 @@ export function PageShell({
           )}
         </div>
         {children && (
-          <main className="mx-auto max-w-[1500px] px-6 pb-20 sm:px-8">{children}</main>
+          // Tall enough to keep the footer out of sight while content loads, so it
+          // doesn't jump down the page when that arrives.
+          <main className="mx-auto min-h-[85vh] max-w-[1500px] px-6 pb-20 sm:px-8">
+            {children}
+          </main>
         )}
         <SiteFooter />
       </div>

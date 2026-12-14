@@ -2,7 +2,7 @@ import { Aurora } from "@/components/Aurora";
 import { ForgotPasswordForm } from "@/components/ForgotPasswordForm";
 import { SiteHeader } from "@/components/SiteHeader";
 
-export const metadata = { title: "Reset your password — AI Invoice Generator" };
+export const metadata = { title: "Reset your password" };
 
 export default function ForgotPasswordPage() {
   return (

@@ -1,25 +1,34 @@
-"""The AI spend ledger and the free-tier quota.
+"""The AI spend ledger and the per-plan quota.
 
-Two rules run through this file:
+Three rules run through this file:
 
 1. **Every call is recorded, including the ones that fail.** A refused or
-   errored request still consumes input tokens, and an unrecorded cost is one
-   you cannot explain when the bill arrives.
-2. **The quota counts attempts, not successes.** Counting only successes lets a
-   malformed upload be retried without limit, which is exactly the loop that
-   runs up a bill.
+   malformed response still costs tokens, and an unrecorded cost is one you
+   cannot explain when the bill arrives.
+2. **The quota is claimed before the call, not after it.** Checking first and
+   counting later lets ten requests sent together all pass the same check.
+3. **The quota counts calls that cost something.** When the AI service was down
+   or our own key was rejected, nothing was spent, and a free user with three
+   uses should not lose one to our outage. The per-minute limit counts those
+   too, so retrying a failure is still bounded.
 """
 
 from __future__ import annotations
 
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 
-from sqlalchemy import func, select
+from fastapi import HTTPException, status
+from sqlalchemy import and_, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.config import settings
 from app.models import AiUsageLog, User
 from app.services.ai.pricing import cost_usd
+from app.services.plans import ai_limit
+
+_PENDING = "pending"
+# A claim older than this belongs to a request that died before settling.
+_CLAIM_LIFETIME = timedelta(minutes=10)
 
 
 def month_start(now: datetime | None = None) -> datetime:
@@ -32,53 +41,91 @@ def month_start(now: datetime | None = None) -> datetime:
     return now.replace(day=1, hour=0, minute=0, second=0, microsecond=0)
 
 
-async def used_this_month(session: AsyncSession, user: User) -> int:
-    count = await session.scalar(
+async def used(session: AsyncSession, user: User) -> int:
+    """Calls counted against the quota: this month on Pro, ever on Free."""
+    query = (
         select(func.count())
         .select_from(AiUsageLog)
         .where(
             AiUsageLog.user_id == user.id,
-            AiUsageLog.created_at >= month_start(),
+            or_(
+                AiUsageLog.input_tokens > 0,
+                and_(
+                    AiUsageLog.error == _PENDING,
+                    AiUsageLog.created_at > datetime.now(UTC) - _CLAIM_LIFETIME,
+                ),
+            ),
         )
     )
-    return count or 0
+    if user.is_pro:
+        query = query.where(AiUsageLog.created_at >= month_start())
+    return await session.scalar(query) or 0
 
 
-async def remaining_this_month(session: AsyncSession, user: User) -> int:
-    used = await used_this_month(session, user)
-    return max(0, settings.ai_monthly_quota - used)
+async def remaining(session: AsyncSession, user: User) -> int:
+    return max(0, ai_limit(user) - await used(session, user))
 
 
-async def record(
-    session: AsyncSession,
-    *,
-    user: User | None,
-    feature: str,
-    input_tokens: int = 0,
-    output_tokens: int = 0,
-    succeeded: bool = True,
-    error: str | None = None,
-) -> AiUsageLog:
-    """Write one ledger row. Priced at the rate for the model that ran."""
+async def claim(session: AsyncSession, user: User, *, feature: str) -> AiUsageLog:
+    """Take one use from the quota, or raise 429. Commits.
+
+    Locks the user's row so that simultaneous requests are counted one at a
+    time, and releases it before the slow call to the model.
+    """
+    await session.execute(select(User.id).where(User.id == user.id).with_for_update())
+
+    recent = await session.scalar(
+        select(func.count())
+        .select_from(AiUsageLog)
+        .where(
+            AiUsageLog.user_id == user.id,
+            AiUsageLog.created_at > datetime.now(UTC) - timedelta(minutes=1),
+        )
+    )
+    if (recent or 0) >= settings.ai_max_per_minute:
+        raise HTTPException(
+            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+            detail="That's a lot of AI requests at once. Wait a minute and try again.",
+            headers={"Retry-After": "60"},
+        )
+
+    if await remaining(session, user) <= 0:
+        raise HTTPException(
+            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+            detail=(
+                f"You've used all {ai_limit(user)} AI uses for this month. "
+                "The limit resets on the 1st."
+                if user.is_pro
+                else f"You've used all {ai_limit(user)} free AI uses."
+            ),
+        )
+
     entry = AiUsageLog(
-        user_id=user.id if user else None,
+        user_id=user.id,
         feature=feature,
         model=settings.ai_model,
-        input_tokens=input_tokens,
-        output_tokens=output_tokens,
-        cost_usd=cost_usd(
-            model=settings.ai_model,
-            input_tokens=input_tokens,
-            output_tokens=output_tokens,
-        ),
-        succeeded=succeeded,
-        # Truncated: a stack trace in this column is noise, and the full detail
-        # is in the application log with more context than fits here.
-        error=(error or None) if error is None else error[:500],
+        succeeded=False,
+        error=_PENDING,
     )
     session.add(entry)
-
-    if user is not None:
-        user.ai_quota_used = (user.ai_quota_used or 0) + 1
-
+    await session.commit()
     return entry
+
+
+async def settle(
+    session: AsyncSession,
+    entry: AiUsageLog,
+    *,
+    input_tokens: int,
+    output_tokens: int,
+    error: str | None = None,
+) -> None:
+    """Record what the call cost. Commits, so a failed request is kept too."""
+    entry.input_tokens = input_tokens
+    entry.output_tokens = output_tokens
+    entry.cost_usd = cost_usd(
+        model=entry.model, input_tokens=input_tokens, output_tokens=output_tokens
+    )
+    entry.succeeded = error is None
+    entry.error = error[:500] if error else None
+    await session.commit()

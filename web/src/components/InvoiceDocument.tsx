@@ -1,201 +1,253 @@
-"use client";
-
-import { formatAmount, lineAmount } from "@/lib/invoice/money";
-import type { Invoice, Party, Totals } from "@/lib/invoice/types";
+import { labels, paymentHost } from "@/lib/invoice/documents";
+import { formatAmount, lineAmount, normalizeDecimal } from "@/lib/invoice/money";
+import { onAccent, type Style } from "@/lib/invoice/style";
+import type { Invoice, LineItem, Party, Totals } from "@/lib/invoice/types";
+import "@/styles/invoice.css";
 
 /**
- * The invoice preview — read-only by design.
+ * The invoice, as it will print.
  *
- * This is the one component that must stay in lockstep with
- * api/app/templates/invoice.html: it is what the user is told the PDF will look
- * like. Editing lives in InvoiceForm precisely so this can be a faithful
- * rendering rather than a compromise between document and form.
- *
- * Any change here needs the same change in the Jinja template, and the way to
- * check is to generate a PDF and compare — not to eyeball it.
+ * The markup mirrors api/app/templates/invoice.html line for line, and both
+ * use the same stylesheet, so the two can't drift in appearance. Change the
+ * markup here and it has to change there.
  */
 export function InvoiceDocument({
   invoice,
   totals,
+  style,
+  branded,
 }: {
-  invoice: Invoice;
+  invoice: Omit<Invoice, "items"> & { items: Array<Omit<LineItem, "id">> };
   totals: Totals;
+  style: Style;
+  branded: boolean;
 }) {
   const { currency } = invoice;
+  const w = labels(invoice.language, invoice.type);
   const money = (minor: number) => formatAmount(minor, currency);
+  const total = (minor: number) => `${currency} ${money(minor)}`;
+  const isInvoice = invoice.type === "invoice";
+  const payHost = paymentHost(invoice.payment_url);
 
   return (
-    <article className="sheet mx-auto w-full rounded-xl px-6 py-8 text-[13px] leading-relaxed sm:px-12 sm:py-12">
-      <header className="mb-8 flex items-start justify-between gap-8">
-        <div className="min-w-0 flex-1">
-          {invoice.logo_data_uri && (
-            /* eslint-disable-next-line @next/next/no-img-element */
-            <img
-              src={invoice.logo_data_uri}
-              alt=""
-              className="mb-4 max-h-16 max-w-[190px] object-contain"
-            />
-          )}
-          <h1 className="text-[28px] font-bold leading-none tracking-tight">Invoice</h1>
+    <div className="sheet">
+      <article
+        className={`inv tpl-${style.template} font-${style.font}`}
+        lang={invoice.language}
+        dir={w.dir}
+        style={
+          {
+            "--accent": style.accent,
+            "--on-accent": onAccent(style.accent),
+          } as React.CSSProperties
+        }
+      >
+        <header className="head">
+          <div className="head-main">
+            {invoice.logo_data_uri && (
+              /* eslint-disable-next-line @next/next/no-img-element */
+              <img className="logo" src={invoice.logo_data_uri} alt="" />
+            )}
+            <h1>{w.title}</h1>
+          </div>
+          <div className="meta">
+            <div>
+              <strong>
+                <bdi>{invoice.number}</bdi>
+              </strong>
+            </div>
+            {invoice.issue_date && (
+              <div>
+                {w.issued} <Num>{invoice.issue_date}</Num>
+              </div>
+            )}
+            {invoice.due_date && w.date && (
+              <div>
+                {w.date} <Num>{invoice.due_date}</Num>
+              </div>
+            )}
+            {invoice.payment_terms && (
+              <div>
+                <bdi>{invoice.payment_terms}</bdi>
+              </div>
+            )}
+          </div>
+        </header>
+
+        <div className="parties">
+          <PartyBlock label={w.from} party={invoice.sender} />
+          <PartyBlock label={w.party} party={invoice.client} />
         </div>
 
-        <div className="shrink-0 text-right text-[12px] text-[color:var(--ink-soft)]">
-          <div className="font-semibold text-[color:var(--ink)]">{invoice.number}</div>
-          {invoice.issue_date && <div>Issued {invoice.issue_date}</div>}
-          {invoice.due_date && <div>Due {invoice.due_date}</div>}
-          {invoice.payment_terms && <div>{invoice.payment_terms}</div>}
-        </div>
-      </header>
-
-      <div className="mb-8 grid grid-cols-2 gap-10">
-        <PartyBlock label="From" party={invoice.sender} />
-        <PartyBlock label="Bill to" party={invoice.client} />
-      </div>
-
-      <table className="mb-5 w-full border-collapse">
-        <thead>
-          <tr className="border-b-2 border-[color:var(--rule-strong)] text-[10px] uppercase tracking-wider text-[color:var(--ink-soft)]">
-            <th className="pb-2 text-left font-medium">Description</th>
-            <th className="w-[64px] pb-2 pl-3 text-right font-medium">Qty</th>
-            <th className="w-[96px] pb-2 pl-3 text-right font-medium">Rate</th>
-            <th className="w-[104px] pb-2 pl-3 text-right font-medium">Amount</th>
-          </tr>
-        </thead>
-        <tbody>
-          {invoice.items.map((item) => (
-            <tr key={item.id} className="border-b border-[color:var(--rule)] align-top">
-              <td className="py-2 pr-2">
-                {item.description || (
-                  <span className="text-[color:var(--ink-faint)]">—</span>
-                )}
-              </td>
-              <td className="py-2 pl-3 text-right tabular-nums">
-                {trimQuantity(item.quantity)}
-              </td>
-              <td className="py-2 pl-3 text-right tabular-nums">
-                {money(item.rate_minor)}
-              </td>
-              <td className="py-2 pl-3 text-right tabular-nums">
-                {money(lineAmount(item.quantity, item.rate_minor))}
-              </td>
+        <table className="items">
+          <thead>
+            <tr>
+              <th style={{ width: "52%" }}>{w.description}</th>
+              <th className="num">{w.qty}</th>
+              <th className="num">{w.rate}</th>
+              <th className="num">{w.amount}</th>
             </tr>
-          ))}
-        </tbody>
-      </table>
-
-      <div className="flex justify-end">
-        <table className="w-[300px] tabular-nums">
+          </thead>
           <tbody>
-            <Row label="Subtotal" value={money(totals.subtotal_minor)} />
+            {invoice.items.map((item, i) => (
+              <tr key={i}>
+                <td>
+                  <bdi>{item.description}</bdi>
+                </td>
+                <td className="num">
+                  <Num>{trimQuantity(item.quantity)}</Num>
+                </td>
+                <td className="num">
+                  <Num>{money(item.rate_minor)}</Num>
+                </td>
+                <td className="num">
+                  <Num>{money(lineAmount(item.quantity, item.rate_minor))}</Num>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
 
+        <table className="totals">
+          <tbody>
+            <Row label={w.subtotal} value={money(totals.subtotal_minor)} />
             {totals.discount_minor !== 0 && (
               <Row
-                label={`Discount${percentSuffix(invoice.discount)}`}
+                label={w.discount}
+                rate={percent(invoice.discount)}
                 value={`-${money(totals.discount_minor)}`}
               />
             )}
             {totals.tax_minor !== 0 && (
               <Row
-                label={`Tax${percentSuffix(invoice.tax)}`}
+                label={w.tax}
+                rate={percent(invoice.tax)}
                 value={money(totals.tax_minor)}
               />
             )}
             {totals.shipping_minor !== 0 && (
-              <Row label="Shipping" value={money(totals.shipping_minor)} />
+              <Row label={w.shipping} value={money(totals.shipping_minor)} />
             )}
-
-            <Row
-              label="Total"
-              value={`${currency} ${money(totals.total_minor)}`}
-              className="border-t border-[color:var(--rule)]"
-            />
-            {totals.amount_paid_minor !== 0 && (
-              <Row
-                label="Amount paid"
-                value={`-${money(totals.amount_paid_minor)}`}
-              />
+            {isInvoice ? (
+              <>
+                <Row label={w.total} value={total(totals.total_minor)} className="grand" />
+                {totals.amount_paid_minor !== 0 && (
+                  <Row
+                    label={w.amount_paid}
+                    value={`-${money(totals.amount_paid_minor)}`}
+                  />
+                )}
+                <Row
+                  label={w.balance_due}
+                  value={total(totals.balance_due_minor)}
+                  className="due"
+                />
+              </>
+            ) : (
+              <Row label={w.total} value={total(totals.total_minor)} className="due" />
             )}
-            <Row
-              label="Balance due"
-              value={`${currency} ${money(totals.balance_due_minor)}`}
-              className="border-t-2 border-[color:var(--rule-strong)] text-[15px] font-bold"
-            />
           </tbody>
         </table>
-      </div>
 
-      {(invoice.notes || invoice.terms) && (
-        <footer className="mt-9 grid grid-cols-2 gap-10 text-[12px]">
-          <FooterBlock label="Notes" text={invoice.notes} />
-          <FooterBlock label="Terms" text={invoice.terms} />
-        </footer>
-      )}
-    </article>
+        {isInvoice && payHost && totals.balance_due_minor > 0 && (
+          <div className="pay">
+            <a
+              href={invoice.payment_url.trim()}
+              target="_blank"
+              rel="noopener noreferrer nofollow"
+            >
+              {w.pay_online}
+            </a>{" "}
+            <Num>{payHost}</Num>
+          </div>
+        )}
+
+        {(invoice.notes || invoice.terms) && (
+          <footer className="foot">
+            {invoice.notes && <FooterBlock label={w.notes} text={invoice.notes} />}
+            {invoice.terms && <FooterBlock label={w.terms} text={invoice.terms} />}
+          </footer>
+        )}
+
+        {branded && (
+          <div className="made-with" dir="ltr">
+            Made with AI Invoice Generator
+          </div>
+        )}
+      </article>
+    </div>
   );
 }
 
-/** "17" -> " (17%)", matching the template's `pct()` filter. */
-function percentSuffix(adjustment: Invoice["tax"]): string {
-  if (adjustment.type !== "percent") return "";
-  const value = adjustment.value.trim();
-  if (!value || value === "0") return "";
-  return ` (${value}%)`;
+/** A figure, kept left-to-right inside a right-to-left document. */
+function Num({ children }: { children: string }) {
+  return <bdi dir="ltr">{children}</bdi>;
 }
 
 function PartyBlock({ label, party }: { label: string; party: Party }) {
   const lines = [party.address, party.email, party.phone, party.tax_number]
     .filter(Boolean)
     .join("\n");
-
   return (
-    <section>
-      <div className="mb-1.5 text-[10px] font-medium uppercase tracking-wider text-[color:var(--ink-soft)]">
-        {label}
-      </div>
-      <div className="font-semibold">
-        {party.name || <span className="text-[color:var(--ink-faint)]">—</span>}
-      </div>
-      {lines && (
-        <p className="whitespace-pre-line text-[color:var(--ink-soft)]">{lines}</p>
-      )}
+    <section className="party">
+      <div className="label">{label}</div>
+      <strong>
+        <bdi>{party.name}</bdi>
+      </strong>
+      <p>
+        <bdi>{lines}</bdi>
+      </p>
     </section>
   );
 }
 
 function Row({
   label,
+  rate,
   value,
-  className = "",
+  className,
 }: {
   label: string;
+  rate?: string | null;
   value: string;
   className?: string;
 }) {
   return (
     <tr className={className}>
-      <td className="py-1.5 pr-3 text-[color:var(--ink-soft)]">{label}</td>
-      <td className="py-1.5 text-right">{value}</td>
+      <td>
+        {label}
+        {rate && (
+          <>
+            {" "}
+            <Num>{rate}</Num>
+          </>
+        )}
+      </td>
+      <td className="num">
+        <Num>{value}</Num>
+      </td>
     </tr>
   );
 }
 
 function FooterBlock({ label, text }: { label: string; text: string }) {
-  if (!text) return <div />;
   return (
     <section>
-      <div className="mb-1 text-[10px] font-medium uppercase tracking-wider text-[color:var(--ink-soft)]">
-        {label}
-      </div>
-      <p className="whitespace-pre-line text-[color:var(--ink-soft)]">{text}</p>
+      <div className="label">{label}</div>
+      <p>
+        <bdi>{text}</bdi>
+      </p>
     </section>
   );
 }
 
+/** "17" -> "(17%)", matching the template. */
+function percent(adjustment: Invoice["tax"]): string | null {
+  return adjustment.type === "percent" ? `(${trimQuantity(adjustment.value)}%)` : null;
+}
+
 /** 3.00 -> "3", 1.50 -> "1.5" — matches the renderer's `_quantity`. */
 function trimQuantity(value: string): string {
-  const text = value.trim();
-  if (!text) return "0";
-  if (!text.includes(".")) return text;
-  const trimmed = text.replace(/0+$/, "").replace(/\.$/, "");
-  return trimmed || "0";
+  const text = normalizeDecimal(value);
+  return text.includes(".") ? text.replace(/\.?0+$/, "") : text;
 }

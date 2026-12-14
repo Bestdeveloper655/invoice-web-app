@@ -1,7 +1,5 @@
-import { ApiError } from "./api";
+import { call, request } from "./api";
 import type { Invoice, LineItem } from "./invoice/types";
-
-const API_BASE = process.env.NEXT_PUBLIC_API_BASE ?? "/api";
 
 /** The wire shape: an invoice without the client-only `id` on each item. */
 type ExtractedItem = Omit<LineItem, "id"> & { amount_minor?: number };
@@ -18,31 +16,20 @@ export type ExtractResult = {
 
 export type AiStatus = {
   configured: boolean;
-  model: string;
-  monthly_quota: number;
-  quota_remaining: number | null;
+  quota: number;
+  quota_remaining: number;
+  /** Free uses are for the life of the account. Pro's come back monthly. */
+  quota_period: "lifetime" | "month";
   max_upload_mb: number;
+  max_text_chars: number;
 };
 
-/** Null when signed out — the caller renders a sign-in prompt, not an error. */
-export async function fetchAiStatus(): Promise<AiStatus | null> {
-  const response = await fetch(`${API_BASE}/ai/status`, {
-    credentials: "include",
-  });
-  if (response.status === 401) return null;
-  if (!response.ok) throw new ApiError(await describe(response), response.status);
-  return response.json();
+export function fetchAiStatus(): Promise<AiStatus> {
+  return request("/ai/status");
 }
 
-export async function extractFromText(text: string): Promise<ExtractResult> {
-  const response = await fetch(`${API_BASE}/ai/extract`, {
-    method: "POST",
-    credentials: "include",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ text }),
-  });
-  if (!response.ok) throw new ApiError(await describe(response), response.status);
-  return response.json();
+export function extractFromText(text: string): Promise<ExtractResult> {
+  return request("/ai/extract", "POST", { text });
 }
 
 export async function extractFromFile(
@@ -52,28 +39,23 @@ export async function extractFromFile(
   const form = new FormData();
   form.append("file", file);
   if (context.trim()) form.append("text", context.trim());
-
   // No Content-Type header — the browser sets it with the multipart boundary,
   // and overriding it produces a body the server cannot parse.
-  const response = await fetch(`${API_BASE}/ai/extract-file`, {
-    method: "POST",
-    credentials: "include",
-    body: form,
-  });
-  if (!response.ok) throw new ApiError(await describe(response), response.status);
+  const response = await call("/ai/extract-file", { method: "POST", body: form });
   return response.json();
 }
 
-async function describe(response: Response): Promise<string> {
-  try {
-    const body = await response.json();
-    if (typeof body?.detail === "string") return body.detail;
-    if (Array.isArray(body?.detail)) {
-      const first = body.detail[0];
-      return first?.msg ?? "That request was not valid.";
-    }
-  } catch {
-    // fall through
-  }
-  return `Something went wrong (${response.status}).`;
+/** Tidy up one line-item description. */
+export function rewriteDescription(
+  text: string,
+): Promise<{ text: string; quota_remaining: number }> {
+  return request("/ai/rewrite", "POST", { text });
+}
+
+/** Draft an email asking for payment. It is never sent from here. */
+export function writeReminder(
+  invoiceId: string,
+  tone: "friendly" | "firm",
+): Promise<{ subject: string; body: string; quota_remaining: number }> {
+  return request("/ai/reminder", "POST", { invoice_id: invoiceId, tone });
 }

@@ -1,10 +1,14 @@
+import uuid
+from typing import Literal
+
 from pydantic import BaseModel, Field
 
+from app.config import settings
 from app.schemas.invoice import Invoice
 
 
 class ExtractTextRequest(BaseModel):
-    text: str = Field(min_length=1, max_length=20_000)
+    text: str = Field(min_length=1, max_length=settings.ai_max_text_chars)
 
 
 class ExtractResponse(BaseModel):
@@ -22,9 +26,31 @@ class ExtractResponse(BaseModel):
     quota_remaining: int
 
 
+class RewriteRequest(BaseModel):
+    text: str = Field(min_length=1, max_length=500)
+
+
+class RewriteResponse(BaseModel):
+    text: str
+    quota_remaining: int
+
+
+class ReminderRequest(BaseModel):
+    invoice_id: uuid.UUID
+    tone: Literal["friendly", "firm"] = "friendly"
+
+
+class ReminderResponse(BaseModel):
+    subject: str
+    body: str
+    quota_remaining: int
+
+
 class AiStatus(BaseModel):
     configured: bool
-    model: str
-    monthly_quota: int
-    quota_remaining: int | None = None
+    quota: int
+    quota_remaining: int
+    # Free uses are for the life of the account; Pro's come back every month.
+    quota_period: Literal["lifetime", "month"]
     max_upload_mb: float
+    max_text_chars: int

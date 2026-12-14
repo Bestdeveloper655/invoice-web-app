@@ -4,13 +4,15 @@ Two backends. "console" writes the message to the server log and sends
 nothing, which is what runs when no provider is configured. "sendgrid"
 delivers for real.
 
-Deliberately narrow: everything above this module calls `send_password_reset`
-and never learns which backend ran, or whether delivery worked. Adding a
-provider means one more `_send_*` function and a branch in `_deliver`.
+Two kinds of message with opposite needs. A password reset never reports
+whether it worked, because that would reveal which addresses have accounts. An
+invoice must report it, because the sender is waiting to hear whether their
+customer was billed.
 """
 
 from __future__ import annotations
 
+import base64
 import logging
 from urllib.parse import quote
 
@@ -21,6 +23,18 @@ from app.config import settings
 logger = logging.getLogger("app.mail")
 
 _SENDGRID_ENDPOINT = "https://api.sendgrid.com/v3/mail/send"
+
+
+class MailError(RuntimeError):
+    """The provider would not take the message."""
+
+
+class MailNotConfigured(MailError):
+    """No provider, so nothing can be delivered."""
+
+
+def share_url(share_token: str) -> str:
+    return f"{settings.app_base_url.rstrip('/')}/i/{share_token}"
 
 
 def reset_url(token: str) -> str:
@@ -50,6 +64,95 @@ async def send_password_reset(*, to: str, name: str, token: str) -> None:
         )
     except Exception:
         logger.exception("Password reset email to %s failed", to)
+
+
+async def send_invoice(
+    *,
+    to: str,
+    reply_to: str,
+    sender_name: str,
+    kind: str,
+    number: str,
+    amount: str,
+    due: str | None,
+    share_token: str,
+    pdf: bytes,
+) -> None:
+    """Email an invoice to a customer. Raises MailError if it did not go out."""
+    if settings.resolved_mail_backend != "sendgrid":
+        raise MailNotConfigured("no mail provider is configured")
+
+    url = share_url(share_token)
+    due_text = f", due {due}" if due else ""
+    name = " ".join(sender_name.split())
+    text = (
+        f"{name} sent you {kind} {number} for {amount}{due_text}.\n\n"
+        f"The {kind} is attached as a PDF. You can also view it online:\n\n"
+        f"    {url}\n\n"
+        f"Questions about this {kind}? Reply to this email to reach {name}."
+    )
+    html = f"""\
+<div style="font-family:-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;
+            font-size:15px;line-height:1.6;color:#1a1a1a;max-width:520px">
+  <p>{_escape(name)} sent you {kind} <strong>{_escape(number)}</strong> for
+     <strong>{_escape(amount)}</strong>{_escape(due_text)}.</p>
+  <p>The {kind} is attached as a PDF. You can also view it online:</p>
+  <p style="margin:28px 0">
+    <a href="{_escape(url)}"
+       style="background:#111113;color:#fff;text-decoration:none;
+              padding:12px 22px;border-radius:8px;display:inline-block;
+              font-weight:600">View {kind}</a>
+  </p>
+  <p style="color:#666;font-size:13px">
+    Questions about this {kind}? Reply to this email to reach {_escape(name)}.
+  </p>
+</div>"""
+    try:
+        await _send_sendgrid(
+            to=to,
+            subject=f"{kind.capitalize()} {number} from {name}",
+            text=text,
+            html=html,
+            reply_to=reply_to,
+            attachment=(f"{number}.pdf", pdf),
+        )
+    except httpx.HTTPError as exc:
+        raise MailError(str(exc)) from exc
+
+
+async def send_team_invite(*, to: str, owner_name: str, url: str) -> None:
+    """Email a team invitation. Raises MailError if it did not go out."""
+    if settings.resolved_mail_backend != "sendgrid":
+        raise MailNotConfigured("no mail provider is configured")
+
+    name = " ".join(owner_name.split())
+    note = (
+        f"The link works for {settings.team_invite_ttl_days} days. If you weren't "
+        "expecting this, ignore this email and nothing will happen."
+    )
+    try:
+        await _send_sendgrid(
+            to=to,
+            subject=f"{name} invited you to their invoicing team",
+            text=(
+                f"{name} invited you to work on their invoices with them.\n\n"
+                f"Accept the invitation:\n\n    {url}\n\n{note}"
+            ),
+            html=f"""\
+<div style="font-family:-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;
+            font-size:15px;line-height:1.6;color:#1a1a1a;max-width:520px">
+  <p>{_escape(name)} invited you to work on their invoices with them.</p>
+  <p style="margin:28px 0">
+    <a href="{_escape(url)}"
+       style="background:#111113;color:#fff;text-decoration:none;
+              padding:12px 22px;border-radius:8px;display:inline-block;
+              font-weight:600">Accept the invitation</a>
+  </p>
+  <p style="color:#666;font-size:13px">{_escape(note)}</p>
+</div>""",
+        )
+    except httpx.HTTPError as exc:
+        raise MailError(str(exc)) from exc
 
 
 async def _deliver(*, to: str, subject: str, text: str, html: str) -> None:
@@ -82,8 +185,16 @@ async def _deliver(*, to: str, subject: str, text: str, html: str) -> None:
     _console(to=to, subject=subject, body=text)
 
 
-async def _send_sendgrid(*, to: str, subject: str, text: str, html: str) -> None:
-    payload = {
+async def _send_sendgrid(
+    *,
+    to: str,
+    subject: str,
+    text: str,
+    html: str,
+    reply_to: str | None = None,
+    attachment: tuple[str, bytes] | None = None,
+) -> None:
+    payload: dict = {
         "personalizations": [{"to": [{"email": to}]}],
         "from": {
             "email": settings.default_from_email,
@@ -97,6 +208,18 @@ async def _send_sendgrid(*, to: str, subject: str, text: str, html: str) -> None
             {"type": "text/html", "value": html},
         ],
     }
+    if reply_to:
+        payload["reply_to"] = {"email": reply_to}
+    if attachment:
+        filename, data = attachment
+        payload["attachments"] = [
+            {
+                "content": base64.b64encode(data).decode(),
+                "filename": filename,
+                "type": "application/pdf",
+                "disposition": "attachment",
+            }
+        ]
 
     async with httpx.AsyncClient(timeout=settings.mail_timeout_seconds) as client:
         response = await client.post(
@@ -106,7 +229,7 @@ async def _send_sendgrid(*, to: str, subject: str, text: str, html: str) -> None
         )
 
     if response.status_code == 202:
-        logger.info("Sent password reset to %s", to)
+        logger.info("Sent %r to %s", subject, to)
         return
 
     # SendGrid puts the actual reason in the body — "from address does not

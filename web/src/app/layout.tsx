@@ -2,7 +2,10 @@ import type { Metadata } from "next";
 import { Archivo, Inter } from "next/font/google";
 import "./globals.css";
 
+import { Analytics } from "@/components/Analytics";
 import { AuthProvider } from "@/components/AuthProvider";
+import { CookieBanner } from "@/components/CookieConsent";
+import { SITE_NAME, SITE_URL } from "@/lib/site";
 import { THEME_INIT_SCRIPT } from "@/lib/useTheme";
 
 const inter = Inter({
@@ -18,10 +21,18 @@ const archivo = Archivo({
   weight: ["500", "600", "700", "800"],
 });
 
+const DESCRIPTION =
+  "Describe the job or upload a photo, and get a professional PDF invoice in under a minute. Free, no signup, multi-currency.";
+
 export const metadata: Metadata = {
-  title: "AI Invoice Generator — Create and download a PDF invoice free",
-  description:
-    "Describe the job or upload a photo, and get a professional PDF invoice in under a minute. Free, no signup, multi-currency.",
+  metadataBase: new URL(SITE_URL),
+  title: {
+    default: `${SITE_NAME} — Create and download a PDF invoice free`,
+    template: `%s — ${SITE_NAME}`,
+  },
+  description: DESCRIPTION,
+  openGraph: { type: "website", siteName: SITE_NAME, description: DESCRIPTION },
+  twitter: { card: "summary_large_image" },
 };
 
 export default function RootLayout({
@@ -38,7 +49,11 @@ export default function RootLayout({
         <script dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }} />
       </head>
       <body className={`${inter.variable} ${archivo.variable} antialiased`}>
-        <AuthProvider>{children}</AuthProvider>
+        <AuthProvider>
+          {children}
+          <CookieBanner />
+          <Analytics />
+        </AuthProvider>
       </body>
     </html>
   );
