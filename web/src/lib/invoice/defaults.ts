@@ -31,6 +31,14 @@ export function localDate({ days = 0, months = 0 } = {}): string {
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 }
 
+/** A date some days after another, both as YYYY-MM-DD. */
+export function addDays(date: string, days: number): string {
+  // In UTC throughout, so that a change of clocks can't lose a day.
+  const d = new Date(`${date}T00:00:00Z`);
+  d.setUTCDate(d.getUTCDate() + days);
+  return d.toISOString().slice(0, 10);
+}
+
 export function blankInvoice(): Invoice {
   return {
     type: "invoice",

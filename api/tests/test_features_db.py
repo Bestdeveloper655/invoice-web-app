@@ -30,8 +30,8 @@ def outbox(monkeypatch):
     async def fake(**kwargs):
         sent.append(kwargs)
 
-    monkeypatch.setattr(settings, "mail_backend", "sendgrid")
-    monkeypatch.setattr(mailer, "_send_sendgrid", fake)
+    monkeypatch.setattr(settings, "mail_backend", "resend")
+    monkeypatch.setattr(mailer, "_send_resend", fake)
     return sent
 
 

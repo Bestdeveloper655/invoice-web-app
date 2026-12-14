@@ -1,6 +1,6 @@
 """Tests for outbound email.
 
-No network: the SendGrid call is intercepted and the payload inspected. What
+No network: the Resend call is intercepted and the payload inspected. What
 matters here is that a misconfiguration is loud rather than silent, and that
 user-controlled text can't break out of the HTML body.
 """
@@ -18,9 +18,9 @@ from app.services import mailer
 
 @pytest.fixture
 def mail_settings(monkeypatch):
-    """Point the mailer at SendGrid with throwaway credentials."""
+    """Point the mailer at Resend with throwaway credentials."""
     monkeypatch.setattr(settings, "mail_backend", "", raising=False)
-    monkeypatch.setattr(settings, "sendgrid_api_key", "SG.test-key", raising=False)
+    monkeypatch.setattr(settings, "resend_api_key", "re_test-key", raising=False)
     monkeypatch.setattr(
         settings, "default_from_email", "no-reply@example.com", raising=False
     )
@@ -46,17 +46,17 @@ def captured(monkeypatch):
         async def post(self, url, *, json, headers):
             request = httpx.Request("POST", url, json=json, headers=headers)
             sent.append(request)
-            return httpx.Response(202, request=request)
+            return httpx.Response(200, request=request, json={"id": "x"})
 
     monkeypatch.setattr(mailer.httpx, "AsyncClient", FakeClient)
     return sent
 
 
 class TestBackendSelection:
-    def test_credentials_alone_switch_on_sendgrid(self, mail_settings):
-        """The two SendGrid variables are all that should be needed — having to
+    def test_credentials_alone_switch_on_resend(self, mail_settings):
+        """The two Resend variables are all that should be needed — having to
         also remember MAIL_BACKEND is how mail silently stays off."""
-        assert settings.resolved_mail_backend == "sendgrid"
+        assert settings.resolved_mail_backend == "resend"
 
     def test_explicit_console_wins_over_credentials(self, mail_settings, monkeypatch):
         """Staging needs a way to keep real mail off the wire with a real key."""
@@ -64,27 +64,28 @@ class TestBackendSelection:
         assert settings.resolved_mail_backend == "console"
 
     def test_missing_key_falls_back_to_console(self, mail_settings, monkeypatch):
-        monkeypatch.setattr(settings, "sendgrid_api_key", "", raising=False)
+        monkeypatch.setattr(settings, "resend_api_key", "", raising=False)
         assert settings.resolved_mail_backend == "console"
 
 
 @pytest.mark.asyncio
-class TestSendGridPayload:
+class TestResendPayload:
     async def test_posts_a_well_formed_message(self, mail_settings, captured):
         await mailer.send_password_reset(to="user@example.com", name="Ali", token="tok")
 
         assert len(captured) == 1
         request = captured[0]
-        assert str(request.url) == mailer._SENDGRID_ENDPOINT
-        assert request.headers["authorization"] == "Bearer SG.test-key"
+        assert str(request.url) == mailer._RESEND_ENDPOINT
+        assert request.headers["authorization"] == "Bearer re_test-key"
+        # Without one Resend answers 403.
+        assert request.headers["user-agent"] == "invoice-app/1.0"
 
         import json
 
         body = json.loads(request.content)
-        assert body["personalizations"][0]["to"] == [{"email": "user@example.com"}]
-        assert body["from"]["email"] == "no-reply@example.com"
-        # Plain text must come first; SendGrid treats the last part as preferred.
-        assert [c["type"] for c in body["content"]] == ["text/plain", "text/html"]
+        assert body["to"] == ["user@example.com"]
+        assert body["from"] == '"AI Invoice Generator" <no-reply@example.com>'
+        assert "attachments" not in body and "reply_to" not in body
 
     async def test_both_parts_carry_the_link(self, mail_settings, captured):
         await mailer.send_password_reset(to="u@example.com", name="Ali", token="tok123")
@@ -93,8 +94,8 @@ class TestSendGridPayload:
 
         body = json.loads(captured[0].content)
         expected = "https://invoices.example.com/reset-password?token=tok123"
-        for part in body["content"]:
-            assert expected in part["value"]
+        assert expected in body["text"]
+        assert expected in body["html"]
 
     async def test_a_name_cannot_inject_html(self, mail_settings, captured):
         """The name is user input and lands in a document someone else's mail
@@ -105,7 +106,7 @@ class TestSendGridPayload:
 
         import json
 
-        html = json.loads(captured[0].content)["content"][1]["value"]
+        html = json.loads(captured[0].content)["html"]
         assert "<script>" not in html
         assert "&lt;script&gt;" in html
 
@@ -113,6 +114,40 @@ class TestSendGridPayload:
         """token_urlsafe won't produce these, but the link must survive if the
         token scheme ever changes."""
         assert "a%2Bb%26c" in mailer.reset_url("a+b&c")
+
+    async def test_an_invoice_carries_its_pdf_and_reply_address(
+        self, mail_settings, captured
+    ):
+        import base64
+        import json
+
+        await mailer.send_invoice(
+            to="client@example.com",
+            reply_to="owner@example.com",
+            sender_name="Acme",
+            kind="invoice",
+            number="INV-1",
+            amount="USD 10.00",
+            due=None,
+            share_token="t",
+            pdf=b"%PDF-1",
+        )
+        body = json.loads(captured[0].content)
+        assert body["reply_to"] == "owner@example.com"
+        [attachment] = body["attachments"]
+        assert attachment["filename"] == "INV-1.pdf"
+        assert base64.b64decode(attachment["content"]) == b"%PDF-1"
+
+    async def test_the_sender_name_cannot_change_the_address(
+        self, mail_settings, captured, monkeypatch
+    ):
+        import json
+
+        name = 'Acme" <evil@example.com>, x'
+        monkeypatch.setattr(settings, "default_from_name", name)
+        await mailer.send_password_reset(to="u@example.com", name="A", token="t")
+        sent = json.loads(captured[0].content)["from"]
+        assert sent == '"Acme <evil@example.com>, x" <no-reply@example.com>'
 
     async def test_delivery_failure_never_raises(self, mail_settings, monkeypatch):
         """The caller sends this after the response has gone out and cannot act
@@ -178,7 +213,7 @@ class TestSendGridPayload:
         with caplog.at_level(logging.DEBUG):
             await mailer.send_password_reset(to="u@example.com", name="A", token="t")
 
-        assert "SG.test-key" not in caplog.text
+        assert "re_test-key" not in caplog.text
 
 
 @pytest.mark.asyncio

@@ -11,6 +11,8 @@ export type ExtractResult = {
   confidence: "high" | "medium" | "low";
   /** Things the user should check before sending. */
   warnings: string[];
+  /** "Net 30" as a number, when the source gave one. */
+  days_to_pay: number | null;
   quota_remaining: number;
 };
 

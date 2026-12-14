@@ -215,6 +215,7 @@ async def _extract(
         invoice=result.invoice,
         confidence=result.confidence,
         warnings=result.warnings,
+        days_to_pay=result.days_to_pay,
         quota_remaining=await usage.remaining(session, user),
     )
 

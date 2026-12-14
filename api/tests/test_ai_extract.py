@@ -15,7 +15,12 @@ from decimal import Decimal
 import pytest
 
 from app.schemas.invoice import AdjustmentType
-from app.services.ai.extract import _content_blocks, _decimal, _to_invoice
+from app.services.ai.extract import (
+    _content_blocks,
+    _decimal,
+    _parse_invoice,
+    _to_invoice,
+)
 from app.services.ai.pricing import cost_usd, is_known_model
 from app.services.ai.schema import INVOICE_EXTRACTION_SCHEMA
 
@@ -28,6 +33,7 @@ def raw(**overrides) -> dict:
         "issue_date": "2026-07-01",
         "due_date": "2026-07-31",
         "payment_terms": "Net 30",
+        "days_to_pay": "30",
         "sender": {
             "name": "Techorphic",
             "address": "Lahore",
@@ -123,6 +129,15 @@ class TestDecimalParsing:
 
     def test_numeric_types_pass_through(self):
         assert _decimal(150) == Decimal(150)
+
+
+@pytest.mark.parametrize(
+    "said, days",
+    [("30", 30), ("0", 0), ("", None), ("thirty", None), ("-5", None), ("99999", None)],
+)
+def test_days_to_pay(said, days):
+    reply = json.dumps(raw(days_to_pay=said))
+    assert _parse_invoice(reply)[3] == days
 
 
 class TestDefensiveParsing:

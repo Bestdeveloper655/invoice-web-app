@@ -86,7 +86,7 @@ class Settings(BaseSettings):
     # AI extraction. Empty key disables the feature rather than failing at
     # request time — the endpoints report it as unconfigured.
     anthropic_api_key: str = ""
-    ai_model: str = "claude-opus-5"
+    ai_model: str = "claude-opus-5-5"
     # Covers the model's thinking as well as its answer, so it has to be well
     # above what the JSON alone needs or a long invoice is cut off mid-way.
     ai_max_tokens: int = 16_000
@@ -170,16 +170,15 @@ class Settings(BaseSettings):
     # everyone.
     trusted_proxy_hops: int = 0
 
-    # Leave unset and the backend follows the credentials: SendGrid once a key
+    # Leave unset and the backend follows the credentials: Resend once a key
     # and sender are configured, console until then. Set it explicitly to
     # "console" to keep mail off the wire even with a key present — useful in
     # staging, where real reset emails to real addresses are rarely wanted.
     mail_backend: str = ""
 
-    sendgrid_api_key: str = ""
-    # Must be a verified sender in SendGrid — Single Sender Verification or a
-    # domain you have authenticated. An unverified address is refused with a
-    # 403 no matter how valid the key is.
+    resend_api_key: str = ""
+    # On a domain verified in Resend. Any other is refused with a 403, however
+    # valid the key is.
     default_from_email: str = ""
     default_from_name: str = "AI Invoice Generator"
     mail_timeout_seconds: float = 10.0
@@ -284,8 +283,8 @@ class Settings(BaseSettings):
         """Which backend actually runs. Never read `mail_backend` directly."""
         if self.mail_backend:
             return self.mail_backend
-        if self.sendgrid_api_key and self.default_from_email:
-            return "sendgrid"
+        if self.resend_api_key and self.default_from_email:
+            return "resend"
         return "console"
 
 

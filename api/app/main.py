@@ -107,7 +107,7 @@ async def public_config() -> dict:
     can leave out buttons that would only lead to an error."""
     return {
         "google": settings.google_configured,
-        "email": settings.resolved_mail_backend == "sendgrid",
+        "email": settings.resolved_mail_backend == "resend",
     }
 
 

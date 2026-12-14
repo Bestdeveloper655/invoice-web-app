@@ -1,7 +1,7 @@
 """Outbound email.
 
 Two backends. "console" writes the message to the server log and sends
-nothing, which is what runs when no provider is configured. "sendgrid"
+nothing, which is what runs when no provider is configured. "resend"
 delivers for real.
 
 Two kinds of message with opposite needs. A password reset never reports
@@ -22,7 +22,7 @@ from app.config import settings
 
 logger = logging.getLogger("app.mail")
 
-_SENDGRID_ENDPOINT = "https://api.sendgrid.com/v3/mail/send"
+_RESEND_ENDPOINT = "https://api.resend.com/emails"
 
 
 class MailError(RuntimeError):
@@ -79,7 +79,7 @@ async def send_invoice(
     pdf: bytes,
 ) -> None:
     """Email an invoice to a customer. Raises MailError if it did not go out."""
-    if settings.resolved_mail_backend != "sendgrid":
+    if settings.resolved_mail_backend != "resend":
         raise MailNotConfigured("no mail provider is configured")
 
     url = share_url(share_token)
@@ -108,7 +108,7 @@ async def send_invoice(
   </p>
 </div>"""
     try:
-        await _send_sendgrid(
+        await _send_resend(
             to=to,
             subject=f"{kind.capitalize()} {number} from {name}",
             text=text,
@@ -122,7 +122,7 @@ async def send_invoice(
 
 async def send_team_invite(*, to: str, owner_name: str, url: str) -> None:
     """Email a team invitation. Raises MailError if it did not go out."""
-    if settings.resolved_mail_backend != "sendgrid":
+    if settings.resolved_mail_backend != "resend":
         raise MailNotConfigured("no mail provider is configured")
 
     name = " ".join(owner_name.split())
@@ -131,7 +131,7 @@ async def send_team_invite(*, to: str, owner_name: str, url: str) -> None:
         "expecting this, ignore this email and nothing will happen."
     )
     try:
-        await _send_sendgrid(
+        await _send_resend(
             to=to,
             subject=f"{name} invited you to their invoicing team",
             text=(
@@ -158,26 +158,26 @@ async def send_team_invite(*, to: str, owner_name: str, url: str) -> None:
 async def _deliver(*, to: str, subject: str, text: str, html: str) -> None:
     backend = settings.resolved_mail_backend
 
-    if backend == "sendgrid":
+    if backend == "resend":
         # A missing key or sender is a deployment mistake, not a reason to drop
         # the mail silently — log it and fall back so the link is at least
         # recoverable from the log.
         missing = [
             n
             for n, v in (
-                ("SENDGRID_API_KEY", settings.sendgrid_api_key),
+                ("RESEND_API_KEY", settings.resend_api_key),
                 ("DEFAULT_FROM_EMAIL", settings.default_from_email),
             )
             if not v
         ]
         if missing:
             logger.error(
-                "MAIL_BACKEND=sendgrid but %s not set; falling back to console.",
+                "MAIL_BACKEND=resend but %s not set; falling back to console.",
                 " and ".join(missing),
             )
             _console(to=to, subject=subject, body=text)
             return
-        await _send_sendgrid(to=to, subject=subject, text=text, html=html)
+        await _send_resend(to=to, subject=subject, text=text, html=html)
         return
 
     if backend != "console":
@@ -185,7 +185,7 @@ async def _deliver(*, to: str, subject: str, text: str, html: str) -> None:
     _console(to=to, subject=subject, body=text)
 
 
-async def _send_sendgrid(
+async def _send_resend(
     *,
     to: str,
     subject: str,
@@ -195,53 +195,52 @@ async def _send_sendgrid(
     attachment: tuple[str, bytes] | None = None,
 ) -> None:
     payload: dict = {
-        "personalizations": [{"to": [{"email": to}]}],
-        "from": {
-            "email": settings.default_from_email,
-            "name": settings.default_from_name,
-        },
+        "from": f"{_display_name(settings.default_from_name)} "
+        f"<{settings.default_from_email}>",
+        "to": [to],
         "subject": subject,
-        # Plain text must come first — SendGrid treats the last part as the
-        # preferred one, and a client that can't render HTML needs the text.
-        "content": [
-            {"type": "text/plain", "value": text},
-            {"type": "text/html", "value": html},
-        ],
+        "text": text,
+        "html": html,
     }
     if reply_to:
-        payload["reply_to"] = {"email": reply_to}
+        payload["reply_to"] = reply_to
     if attachment:
         filename, data = attachment
         payload["attachments"] = [
-            {
-                "content": base64.b64encode(data).decode(),
-                "filename": filename,
-                "type": "application/pdf",
-                "disposition": "attachment",
-            }
+            {"filename": filename, "content": base64.b64encode(data).decode()}
         ]
 
     async with httpx.AsyncClient(timeout=settings.mail_timeout_seconds) as client:
         response = await client.post(
-            _SENDGRID_ENDPOINT,
+            _RESEND_ENDPOINT,
             json=payload,
-            headers={"Authorization": f"Bearer {settings.sendgrid_api_key}"},
+            headers={
+                "Authorization": f"Bearer {settings.resend_api_key}",
+                # Resend turns away requests that don't name their software.
+                "User-Agent": "invoice-app/1.0",
+            },
         )
 
-    if response.status_code == 202:
+    if response.is_success:
         logger.info("Sent %r to %s", subject, to)
         return
 
-    # SendGrid puts the actual reason in the body — "from address does not
-    # match a verified Sender Identity" is by far the most common, and the
-    # status code alone doesn't say it. Never log the key.
+    # Resend puts the actual reason in the body. "The domain is not verified" is
+    # by far the most common, and the status code alone doesn't say it. Never log
+    # the key.
     logger.error(
-        "SendGrid refused the message to %s: HTTP %s %s",
+        "Resend refused the message to %s: HTTP %s %s",
         to,
         response.status_code,
         response.text[:500],
     )
     response.raise_for_status()
+
+
+def _display_name(name: str) -> str:
+    """Quoted, so that a comma or bracket in the name can't be read as part of
+    the address."""
+    return '"' + "".join(c for c in name if c not in '"\\' and c.isprintable()) + '"'
 
 
 def _reset_text(*, name: str, url: str) -> str:

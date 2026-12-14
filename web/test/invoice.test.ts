@@ -27,7 +27,7 @@ registerHooks({
 
 const money = await import("../src/lib/invoice/money.ts");
 const { computeTotals } = await import("../src/lib/invoice/totals.ts");
-const { blankInvoice, localDate, withCurrency } = await import("../src/lib/invoice/defaults.ts");
+const { addDays, blankInvoice, localDate, withCurrency } = await import("../src/lib/invoice/defaults.ts");
 const { toWireInvoice } = await import("../src/lib/invoice/types.ts");
 const { CURRENCIES, currencyFor } = await import("../src/lib/invoice/currencies.ts");
 const { KINDS, labels, LANGUAGES, paymentHost } = await import(
@@ -190,6 +190,13 @@ test("a month from the 31st lands on the last day, not past it", () => {
   } finally {
     globalThis.Date = RealDate;
   }
+});
+
+test("days to pay are added across months, years and clock changes", () => {
+  assert.equal(addDays("2026-12-14", 30), "2027-01-13");
+  assert.equal(addDays("2028-02-28", 1), "2028-02-29");
+  assert.equal(addDays("2027-03-27", 2), "2027-03-29");
+  assert.equal(addDays("2027-01-10", 0), "2027-01-10");
 });
 
 test("addresses sent to other services never carry a key", () => {

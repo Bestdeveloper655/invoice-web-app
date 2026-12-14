@@ -93,6 +93,14 @@ INVOICE_EXTRACTION_SCHEMA = {
             "type": "string",
             "description": "e.g. 'Net 30', 'Due on receipt'. Empty if absent.",
         },
+        "days_to_pay": {
+            "type": "string",
+            "description": (
+                "How many days the customer has to pay, when stated: '30' for "
+                "'Net 30' or 'due in 30 days', '0' for 'due on receipt'. Empty if "
+                "not stated. Do not work out the due date from it."
+            ),
+        },
         "sender": _PARTY,
         "client": _PARTY,
         "items": {
@@ -159,6 +167,7 @@ INVOICE_EXTRACTION_SCHEMA = {
         "issue_date",
         "due_date",
         "payment_terms",
+        "days_to_pay",
         "sender",
         "client",
         "items",

@@ -253,7 +253,7 @@ export function Editor() {
                     status={ai.status}
                     onRemaining={ai.setRemaining}
                     onRefresh={ai.refresh}
-                    onExtracted={(r) => editor.applyExtracted(r.invoice)}
+                    onExtracted={(r) => editor.applyExtracted(r.invoice, r.days_to_pay)}
                   />
 
                   <InvoiceForm

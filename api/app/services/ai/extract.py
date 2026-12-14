@@ -61,7 +61,11 @@ line items it describes and leave everything it does not mention empty.
 
 Put anything the user should verify in warnings: figures you could not read, \
 dates you had to infer, a stated total that disagrees with the line items. \
-Warnings are for doubt, not for narrating what you extracted.
+Warnings are for doubt, not for narrating what you extracted. Something that is \
+simply not mentioned is not a warning, because the user can see the blank field, \
+and neither is a difference that comes from rounding to the smallest coin. The \
+due date is worked out from days_to_pay afterwards, so do not warn that it is \
+missing.
 """
 
 # Formats the API accepts as images. Anything else must arrive as a PDF.
@@ -179,12 +183,14 @@ class ExtractionResult:
         invoice: Invoice,
         confidence: str,
         warnings: list[str],
+        days_to_pay: int | None = None,
         input_tokens: int,
         output_tokens: int,
     ) -> None:
         self.invoice = invoice
         self.confidence = confidence
         self.warnings = warnings
+        self.days_to_pay = days_to_pay
         self.input_tokens = input_tokens
         self.output_tokens = output_tokens
 
@@ -204,11 +210,12 @@ async def extract_invoice(
         },
         parse=_parse_invoice,
     )
-    invoice, warnings, confidence = raw
+    invoice, warnings, confidence, days_to_pay = raw
     return ExtractionResult(
         invoice=invoice,
         confidence=confidence,
         warnings=warnings,
+        days_to_pay=days_to_pay,
         input_tokens=usage.input_tokens,
         output_tokens=usage.output_tokens,
     )
@@ -356,12 +363,19 @@ def _failed(message: str, usage: Usage) -> ExtractionFailed:
     )
 
 
-def _parse_invoice(reply: str) -> tuple[Invoice, list[str], str]:
+def _parse_invoice(reply: str) -> tuple[Invoice, list[str], str, int | None]:
     raw = json.loads(reply)
     if not isinstance(raw, dict):
         raise _Unusable("not an object")
     invoice, warnings = _to_invoice(raw)
-    return invoice, warnings, str(raw.get("confidence") or "medium")
+    days = str(raw.get("days_to_pay") or "").strip()
+    return (
+        invoice,
+        warnings,
+        str(raw.get("confidence") or "medium"),
+        # Anything past three digits is a misread, not a payment term.
+        int(days) if days.isascii() and days.isdigit() and len(days) <= 3 else None,
+    )
 
 
 def _friendly_error(exc: anthropic.APIStatusError) -> str:
