@@ -24,8 +24,9 @@ from app.models import (
 from app.models import Invoice as InvoiceRow
 from app.schemas.auth import DeleteAccountRequest
 from app.schemas.saved import ClientOut
-from app.services import billing, paddle
+from app.services import billing
 from app.services import invoices as store
+from app.services.payments import PaymentError
 
 router = APIRouter(prefix="/account", tags=["account"])
 
@@ -140,15 +141,14 @@ async def delete_account(
 
     # Before anything is deleted: once the account is gone nothing links the
     # person to their subscription, and they would go on being charged.
-    for row in await billing.live_subscriptions(session, user):
-        try:
-            await paddle.cancel(row.provider_sub_id, immediately=True)
-        except paddle.PaddleError as exc:
-            raise HTTPException(
-                status.HTTP_502_BAD_GATEWAY,
-                "Your Pro subscription couldn't be cancelled, so nothing has been "
-                "deleted. Try again in an hour.",
-            ) from exc
+    try:
+        await billing.end_all(session, user)
+    except PaymentError as exc:
+        raise HTTPException(
+            status.HTTP_502_BAD_GATEWAY,
+            "Your Pro subscription couldn't be cancelled, so nothing has been "
+            "deleted. Try again in an hour.",
+        ) from exc
 
     # The foreign keys cascade to invoices, clients, logos, reset tokens and
     # emails. AI usage and subscription rows stay, as records of cost and of

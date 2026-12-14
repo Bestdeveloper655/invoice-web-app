@@ -14,7 +14,7 @@ for setup; interactive docs are at http://localhost:8000/docs.
 | `/invoices/*` | Signed in | History, saving, status, duplicate, convert, PDF, email |
 | `/team/*` | Signed in | Invite, join, leave |
 | `/billing/*` | Signed in | Buy, cancel and manage Pro; `/billing/plans` is public |
-| `POST /billing/webhook` | Paddle | Subscription changes, checked by signature |
+| `POST /billing/webhook/{provider}` | Stripe, Paddle | Subscription changes, checked by signature |
 | `/account/*` | Signed in | Data export and account deletion |
 | `/ai/*` | Signed in | Text, photo or PDF to invoice; improve a description; draft a reminder |
 | `/clients/*` | Pro | Saved clients |
@@ -32,6 +32,7 @@ alembic upgrade head
 python -m app.cli make-admin you@example.com
 python -m app.cli purge        # drop expired limits and tokens; run daily
 python -m app.cli run-recurring   # only if the server's own timer is off
+python -m app.cli setup-stripe --monthly 7 --yearly 60   # product and prices
 ```
 
 ## Layout

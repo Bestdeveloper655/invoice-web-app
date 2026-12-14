@@ -5,6 +5,7 @@
     python -m app.cli revoke-admin them@example.com
     python -m app.cli purge
     python -m app.cli run-recurring
+    python -m app.cli setup-stripe --monthly 7 --yearly 60
 
 Admin rights are granted here rather than over HTTP on purpose. The first
 admin has to come from somewhere, and every web-facing way of minting one —
@@ -22,6 +23,7 @@ import argparse
 import asyncio
 import sys
 from datetime import UTC, datetime, timedelta
+from decimal import Decimal, InvalidOperation
 
 from playwright.async_api import async_playwright
 from sqlalchemy import delete, select
@@ -36,6 +38,9 @@ from app.models import (
     TeamInvite,
     User,
 )
+from app.services import stripe
+from app.services.money import to_minor
+from app.services.payments import PaymentError
 from app.services.recurring import run_due
 
 
@@ -108,7 +113,53 @@ async def _run_recurring() -> int:
     return 0
 
 
+async def _setup_stripe(args: argparse.Namespace) -> int:
+    key = settings.stripe_secret_key
+    if not key:
+        print("STRIPE_SECRET_KEY is not set in api/.env.", file=sys.stderr)
+        return 2
+    live = "_live_" in key
+    if live and not args.live:
+        print(
+            "That is a live key, for real money. Add --live if you mean it, or use "
+            "a test key.",
+            file=sys.stderr,
+        )
+        return 2
+    try:
+        amounts = [
+            to_minor(Decimal(amount), args.currency)
+            for amount in (args.monthly, args.yearly)
+        ]
+    except InvalidOperation:
+        print("Prices must be numbers, such as 7 or 7.50.", file=sys.stderr)
+        return 2
+    if min(amounts) <= 0:
+        print("Prices must be more than zero.", file=sys.stderr)
+        return 2
+
+    try:
+        done, secret = await stripe.setup(
+            monthly=amounts[0],
+            yearly=amounts[1],
+            currency=args.currency,
+            webhook_url=args.webhook_url,
+        )
+    except PaymentError as exc:
+        print(f"Stripe said: {exc}", file=sys.stderr)
+        return 1
+    print(f"{'LIVE' if live else 'Test'} account:")
+    for line in done:
+        print(f"  {line}")
+    if secret:
+        print("\nAdd this to the server's settings. Stripe won't show it again:")
+        print(f"  STRIPE_WEBHOOK_SECRET={secret}")
+    return 0
+
+
 async def _run(args: argparse.Namespace) -> int:
+    if args.command == "setup-stripe":
+        return await _setup_stripe(args)
     if not settings.database_configured:
         print("DATABASE_URL is not set — check api/.env.", file=sys.stderr)
         return 2
@@ -137,6 +188,18 @@ def main() -> int:
         p.add_argument("email")
 
     sub.add_parser("list-admins", help="Show every account with admin rights")
+
+    p = sub.add_parser(
+        "setup-stripe", help="Make the Pro product, prices and billing page in Stripe"
+    )
+    p.add_argument("--monthly", required=True, help="Price for a month, such as 7")
+    p.add_argument("--yearly", required=True, help="Price for a year, such as 60")
+    p.add_argument("--currency", default="USD")
+    p.add_argument(
+        "--webhook-url",
+        help="Also tell Stripe where to report: https://YOUR-SITE/api/billing/webhook/stripe",
+    )
+    p.add_argument("--live", action="store_true", help="Allow a live key")
 
     sub.add_parser("run-recurring", help="Make the recurring invoices that are due")
     sub.add_parser("purge", help="Delete expired login attempts, limits and tokens")

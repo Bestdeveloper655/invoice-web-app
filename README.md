@@ -79,9 +79,10 @@ limits depend on `Account`, which is the owner when a member calls. Use
 `api/app/services/teams.py`.
 
 **Pro comes from two places**: a subscription, or a gift from an admin. They are
-kept apart, so ending one doesn't touch the other. Paddle's copy of a
+kept apart, so ending one doesn't touch the other. Stripe's or Paddle's copy of a
 subscription is the real one; `api/app/services/billing.py` stores what it last
-told us. It must cope with events that repeat and arrive out of order.
+told us. It must cope with events that repeat and arrive out of order. What is
+particular to each is in `stripe.py` and `paddle.py` beside it.
 
 **Plan limits are enforced in the API**, through `api/app/services/plans.py`.
 Use `user.is_pro`, never `user.plan`: a plan can have expired.
@@ -101,10 +102,10 @@ Use `user.is_pro`, never `user.plan`: a plan can have expired.
 - Set `TRUSTED_PROXY_HOPS`. `api/.env.example` explains how to count.
 - Set `API_ORIGIN` and `NEXT_PUBLIC_SITE_URL` when building the web app.
 
-- To sell Pro, follow the Paddle steps in `api/.env.example`. Do a whole purchase
-  on Paddle's sandbox before going live: buy, cancel, change your mind, and let a
-  renewal fail. Paddle was chosen over Lemon Squeezy, which stopped taking new
-  sellers and closes on 31 March 2027.
+- To sell Pro, follow the Stripe or the Paddle steps in `api/.env.example`. Do a
+  whole purchase in test mode before going live: buy, cancel, change your mind, and
+  let a renewal fail. Stripe needs a business in a country it supports. Both look
+  after sales tax, as long as `STRIPE_TAX` is left as `managed`.
 
 ## Not built yet
 

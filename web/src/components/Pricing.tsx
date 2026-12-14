@@ -1,7 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
+import { useEffect, useRef, useState } from "react";
 
 import { useAuth } from "@/components/AuthProvider";
 import { Notice } from "@/components/Notice";
@@ -21,6 +22,7 @@ import { formatAmount } from "@/lib/invoice/money";
 type Outcome = "waiting" | "done" | "slow";
 
 export function Pricing() {
+  const router = useRouter();
   const { user, loading, isPro, setUser } = useAuth();
   const [plans, setPlans] = useState<Plans | null>(null);
   const [interval, setInterval] = useState<Interval>("year");
@@ -38,8 +40,8 @@ export function Pricing() {
     };
   }, []);
 
-  /** Payment has gone through. Pro starts when Paddle tells the server, which
-   *  is usually within seconds. */
+  /** Payment has gone through. Pro starts when the provider tells the server,
+   *  which is usually within seconds. */
   async function waitForPro() {
     count("Upgrade", window.location.origin + "/pricing");
     setOutcome("waiting");
@@ -54,6 +56,21 @@ export function Pricing() {
     }
     setOutcome("slow");
   }
+
+  // Back from Stripe's page. Only a message to wait: having this in the address
+  // gives nobody anything.
+  const waitRef = useRef(waitForPro);
+  useEffect(() => {
+    waitRef.current = waitForPro;
+  });
+  const returned = useRef(false);
+  useEffect(() => {
+    if (loading || returned.current) return;
+    if (!new URLSearchParams(window.location.search).has("paid")) return;
+    returned.current = true;
+    router.replace("/pricing", { scroll: false });
+    if (user) void waitRef.current();
+  }, [loading, user, router]);
 
   async function buy() {
     setBusy(true);
@@ -163,9 +180,9 @@ export function Pricing() {
               </span>
             </p>
             <p className="mt-1 text-[13px] text-text-muted">
-              {price.tax_included
-                ? "Tax included."
-                : "Tax may be added at checkout, depending on your country."}{" "}
+              {price.tax === "included" && "Tax included. "}
+              {price.tax === "may_be_added" &&
+                "Tax may be added at checkout, depending on your country. "}
               Renews until you cancel.
             </p>
             <div className="mt-5">
@@ -185,7 +202,7 @@ export function Pricing() {
             </div>
             <p className="mt-4 text-[12.5px] text-text-muted">
               Cancel any time in Settings and keep Pro until the end of what you paid for.
-              Payment is handled by Paddle.
+              Payment is handled by {plans.provider === "paddle" ? "Paddle" : "Stripe"}.
             </p>
           </>
         ) : (
