@@ -9,6 +9,8 @@ export type AdminStats = {
   ai_calls_month: number;
   ai_cost_month_usd: string;
   ai_cost_total_usd: string;
+  /** `guests` is how many were by people without an account. */
+  events_30d: Array<{ name: string; total: number; guests: number }>;
   ai_by_feature_month: Array<{
     feature: string;
     calls: number;

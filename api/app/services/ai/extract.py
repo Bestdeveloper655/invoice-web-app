@@ -223,6 +223,52 @@ description only, with no quotes and no comment.
 """
 
 
+REMINDER_PROMPT = """\
+You write a short email asking a customer to pay an invoice, for the business \
+that is owed the money to review and send themselves.
+
+Use only the facts given. Do not invent late fees, interest, payment details, \
+earlier conversations, or consequences. Mention that the invoice is attached \
+only as something the sender can do. Write in the language given. Sign off with \
+the sender's name if there is one.
+
+Friendly: assume it was overlooked, and make it easy to reply. Firm: still \
+polite, state plainly that it is overdue and ask for a payment date. If it is \
+not due yet, write a courtesy note about the coming date whatever the tone.
+
+Keep the body under 120 words, in plain text with blank lines between \
+paragraphs.
+"""
+
+_REMINDER_SCHEMA = {
+    "type": "object",
+    "properties": {"subject": {"type": "string"}, "body": {"type": "string"}},
+    "required": ["subject", "body"],
+    "additionalProperties": False,
+}
+
+
+async def write_reminder(facts: dict[str, str]) -> tuple[tuple[str, str], Usage]:
+    """Draft a payment reminder. Returns (subject, body)."""
+
+    def parse(reply: str) -> tuple[str, str]:
+        raw = json.loads(reply)
+        if not isinstance(raw, dict):
+            raise _Unusable("not an object")
+        subject = " ".join(str(raw.get("subject") or "").split())
+        body = str(raw.get("body") or "").strip()
+        if not subject or not body:
+            raise _Unusable("empty")
+        return subject[:200], body[:5000]
+
+    return await _ask(
+        system=REMINDER_PROMPT,
+        content=[{"type": "text", "text": json.dumps(facts, ensure_ascii=False)}],
+        output_config={"format": {"type": "json_schema", "schema": _REMINDER_SCHEMA}},
+        parse=parse,
+    )
+
+
 @dataclass
 class Usage:
     input_tokens: int = 0

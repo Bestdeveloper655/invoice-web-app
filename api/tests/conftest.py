@@ -50,8 +50,8 @@ def rendered(monkeypatch):
         calls.append(SimpleNamespace(invoice=invoice, page_size=page_size, **kwargs))
         return b"%PDF-fake"
 
-    for module in ("pdf", "invoices", "share"):
-        monkeypatch.setattr(f"app.routers.{module}.render_pdf", fake)
+    for module in ("routers.pdf", "routers.share", "routers.public_api", "services.delivery"):
+        monkeypatch.setattr(f"app.{module}.render_pdf", fake)
     main.app.state.browser = None
     return calls
 

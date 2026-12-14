@@ -6,7 +6,7 @@ from typing import Literal
 
 from pydantic import BaseModel, EmailStr, Field, field_validator
 
-from app.schemas.invoice import Invoice, PageSize, Party, Style, Totals
+from app.schemas.invoice import DocumentType, Invoice, PageSize, Party, Style, Totals
 
 
 class SaveInvoiceRequest(BaseModel):
@@ -32,6 +32,7 @@ class InvoiceSummary(BaseModel):
     """One row of the history list: no items and no logo."""
 
     id: uuid.UUID
+    type: DocumentType
     number: str
     client_name: str
     currency: str
@@ -55,7 +56,12 @@ class NextNumber(BaseModel):
 
 
 class StatusRequest(BaseModel):
-    status: Literal["draft", "sent", "paid"]
+    # Which of these apply depends on the document type.
+    status: Literal["draft", "sent", "paid", "accepted", "declined"]
+
+
+class ConvertRequest(BaseModel):
+    type: DocumentType
 
 
 class EmailInvoiceRequest(BaseModel):

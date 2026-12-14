@@ -11,11 +11,14 @@ and in BIGINT columns. They are far above any real invoice.
 
 import base64
 import binascii
+import json
 import re
 from datetime import date
 from decimal import ROUND_HALF_UP, Decimal, InvalidOperation
 from enum import StrEnum
+from pathlib import Path
 from typing import Annotated
+from urllib.parse import urlsplit
 
 from pydantic import (
     BaseModel,
@@ -84,6 +87,42 @@ def check_logo(value: str | None) -> str | None:
     return value
 
 
+def check_payment_url(value: str) -> str:
+    """An https address, or nothing.
+
+    It is shown to other people as a button, so `javascript:` and the like must
+    never get through, nor `https://paypal.com@evil.example`, which reads as one
+    site and opens another.
+    """
+    value = value.strip()
+    if not value:
+        return ""
+    message = "Payment link must be a full address starting with https://"
+    if re.search(r"[\s<>\"'\\]", value) or not value.isprintable():
+        raise ValueError(message)
+    try:
+        parts = urlsplit(value)
+    except ValueError as exc:
+        raise ValueError(message) from exc
+    if parts.scheme != "https" or "." not in (parts.hostname or "") or "@" in parts.netloc:
+        raise ValueError(message)
+    return value
+
+
+LANGUAGES = frozenset(
+    json.loads(
+        (Path(__file__).parent.parent / "templates/labels.json").read_text("utf-8")
+    )["languages"]
+)
+
+
+class DocumentType(StrEnum):
+    INVOICE = "invoice"
+    QUOTE = "quote"
+    CREDIT_NOTE = "credit_note"
+    PURCHASE_ORDER = "purchase_order"
+
+
 class AdjustmentType(StrEnum):
     NONE = "none"
     PERCENT = "percent"
@@ -121,6 +160,11 @@ class Adjustment(BaseModel):
 
 
 class Invoice(BaseModel):
+    """Any of the document types. Named for the one most people come for."""
+
+    type: DocumentType = DocumentType.INVOICE
+    # The language of the printed labels, not of what the user wrote.
+    language: str = "en"
     number: str = Field(default="INV-0001", max_length=80)
     currency: str = Field(default="USD", pattern="^[A-Za-z]{3}$")
     issue_date: date | None = None
@@ -139,9 +183,18 @@ class Invoice(BaseModel):
 
     notes: str = Field(default="", max_length=5000)
     terms: str = Field(default="", max_length=5000)
+    payment_url: str = Field(default="", max_length=500)
     logo_data_uri: str | None = None
 
+    _check_payment_url = field_validator("payment_url")(check_payment_url)
     _check_logo = field_validator("logo_data_uri")(check_logo)
+
+    @field_validator("language")
+    @classmethod
+    def _known_language(cls, v: str) -> str:
+        if v not in LANGUAGES:
+            raise ValueError("That language isn't available.")
+        return v
 
     @field_validator("currency")
     @classmethod

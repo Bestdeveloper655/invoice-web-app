@@ -13,6 +13,13 @@ class FeatureUsage(BaseModel):
     cost_usd: Decimal
 
 
+class EventCount(BaseModel):
+    name: str
+    total: int
+    # By people without an account. Only downloads can be.
+    guests: int
+
+
 class AdminStats(BaseModel):
     users: int
     pro_users: int
@@ -23,6 +30,7 @@ class AdminStats(BaseModel):
     ai_cost_month_usd: Decimal
     ai_cost_total_usd: Decimal
     ai_by_feature_month: list[FeatureUsage]
+    events_30d: list[EventCount]
 
 
 class AdminUser(BaseModel):

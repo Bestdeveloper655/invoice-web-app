@@ -10,70 +10,79 @@
 </head>
 <body>
 {#- The markup below is mirrored by web/src/components/InvoiceDocument.tsx. #}
-<article class="inv tpl-{{ style.template.value }} font-{{ style.font.value }}" style="--accent: {{ style.accent }}; --on-accent: {{ on_accent }}">
+<article class="inv tpl-{{ style.template.value }} font-{{ style.font.value }}" lang="{{ inv.language }}" dir="{{ w.dir }}" style="--accent: {{ style.accent }}; --on-accent: {{ on_accent }}">
+  {%- macro num(text) %}<bdi dir="ltr">{{ text }}</bdi>{% endmacro %}
   <header class="head">
     <div class="head-main">
       {% if inv.logo_data_uri %}<img class="logo" src="{{ inv.logo_data_uri }}" alt="">{% endif %}
-      <h1>Invoice</h1>
+      <h1>{{ w.title }}</h1>
     </div>
     <div class="meta">
-      <div><strong>{{ inv.number }}</strong></div>
-      {% if inv.issue_date %}<div>Issued {{ inv.issue_date }}</div>{% endif %}
-      {% if inv.due_date %}<div>Due {{ inv.due_date }}</div>{% endif %}
-      {% if inv.payment_terms %}<div>{{ inv.payment_terms }}</div>{% endif %}
+      <div><strong><bdi>{{ inv.number }}</bdi></strong></div>
+      {% if inv.issue_date %}<div>{{ w.issued }} {{ num(inv.issue_date) }}</div>{% endif %}
+      {% if inv.due_date and w.date %}<div>{{ w.date }} {{ num(inv.due_date) }}</div>{% endif %}
+      {% if inv.payment_terms %}<div><bdi>{{ inv.payment_terms }}</bdi></div>{% endif %}
     </div>
   </header>
 
   <div class="parties">
     <section class="party">
-      <div class="label">From</div>
-      <strong dir="auto">{{ inv.sender.name }}</strong>
-      <p dir="auto">{{ lines(inv.sender) }}</p>
+      <div class="label">{{ w.from }}</div>
+      <strong><bdi>{{ inv.sender.name }}</bdi></strong>
+      <p><bdi>{{ lines(inv.sender) }}</bdi></p>
     </section>
     <section class="party">
-      <div class="label">Bill to</div>
-      <strong dir="auto">{{ inv.client.name }}</strong>
-      <p dir="auto">{{ lines(inv.client) }}</p>
+      <div class="label">{{ w.party }}</div>
+      <strong><bdi>{{ inv.client.name }}</bdi></strong>
+      <p><bdi>{{ lines(inv.client) }}</bdi></p>
     </section>
   </div>
 
   <table class="items">
     <thead><tr>
-      <th style="width:52%">Description</th>
-      <th class="num">Qty</th>
-      <th class="num">Rate</th>
-      <th class="num">Amount</th>
+      <th style="width:52%">{{ w.description }}</th>
+      <th class="num">{{ w.qty }}</th>
+      <th class="num">{{ w.rate }}</th>
+      <th class="num">{{ w.amount }}</th>
     </tr></thead>
     <tbody>
     {% for item in inv.items %}
       <tr>
-        <td dir="auto">{{ item.description }}</td>
-        <td class="num">{{ qty(item.quantity) }}</td>
-        <td class="num">{{ fmt(item.rate_minor) }}</td>
-        <td class="num">{{ fmt(item.amount_minor) }}</td>
+        <td><bdi>{{ item.description }}</bdi></td>
+        <td class="num">{{ num(qty(item.quantity)) }}</td>
+        <td class="num">{{ num(fmt(item.rate_minor)) }}</td>
+        <td class="num">{{ num(fmt(item.amount_minor)) }}</td>
       </tr>
     {% endfor %}
     </tbody>
   </table>
 
   <table class="totals"><tbody>
-    <tr><td>Subtotal</td><td class="num">{{ fmt(t.subtotal_minor) }}</td></tr>
-    {% if t.discount_minor %}<tr><td>Discount{% if inv.discount.type.value == 'percent' %} ({{ qty(inv.discount.value) }}%){% endif %}</td><td class="num">-{{ fmt(t.discount_minor) }}</td></tr>{% endif %}
-    {% if t.tax_minor %}<tr><td>Tax{% if inv.tax.type.value == 'percent' %} ({{ qty(inv.tax.value) }}%){% endif %}</td><td class="num">{{ fmt(t.tax_minor) }}</td></tr>{% endif %}
-    {% if t.shipping_minor %}<tr><td>Shipping</td><td class="num">{{ fmt(t.shipping_minor) }}</td></tr>{% endif %}
-    <tr class="grand"><td>Total</td><td class="num">{{ inv.currency }} {{ fmt(t.total_minor) }}</td></tr>
-    {% if t.amount_paid_minor %}<tr><td>Amount paid</td><td class="num">-{{ fmt(t.amount_paid_minor) }}</td></tr>{% endif %}
-    <tr class="due"><td>Balance due</td><td class="num">{{ inv.currency }} {{ fmt(t.balance_due_minor) }}</td></tr>
+    <tr><td>{{ w.subtotal }}</td><td class="num">{{ num(fmt(t.subtotal_minor)) }}</td></tr>
+    {% if t.discount_minor %}<tr><td>{{ w.discount }}{% if inv.discount.type.value == 'percent' %} {{ num('(' ~ qty(inv.discount.value) ~ '%)') }}{% endif %}</td><td class="num">{{ num('-' ~ fmt(t.discount_minor)) }}</td></tr>{% endif %}
+    {% if t.tax_minor %}<tr><td>{{ w.tax }}{% if inv.tax.type.value == 'percent' %} {{ num('(' ~ qty(inv.tax.value) ~ '%)') }}{% endif %}</td><td class="num">{{ num(fmt(t.tax_minor)) }}</td></tr>{% endif %}
+    {% if t.shipping_minor %}<tr><td>{{ w.shipping }}</td><td class="num">{{ num(fmt(t.shipping_minor)) }}</td></tr>{% endif %}
+    {% if inv.type.value == 'invoice' %}
+    <tr class="grand"><td>{{ w.total }}</td><td class="num">{{ num(inv.currency ~ ' ' ~ fmt(t.total_minor)) }}</td></tr>
+    {% if t.amount_paid_minor %}<tr><td>{{ w.amount_paid }}</td><td class="num">{{ num('-' ~ fmt(t.amount_paid_minor)) }}</td></tr>{% endif %}
+    <tr class="due"><td>{{ w.balance_due }}</td><td class="num">{{ num(inv.currency ~ ' ' ~ fmt(t.balance_due_minor)) }}</td></tr>
+    {% else %}
+    <tr class="due"><td>{{ w.total }}</td><td class="num">{{ num(inv.currency ~ ' ' ~ fmt(t.total_minor)) }}</td></tr>
+    {% endif %}
   </tbody></table>
+
+  {% if inv.type.value == 'invoice' and inv.payment_url and t.balance_due_minor > 0 %}
+  <div class="pay"><a href="{{ inv.payment_url }}">{{ w.pay_online }}</a> <bdi dir="ltr">{{ pay_host }}</bdi></div>
+  {% endif %}
 
   {% if inv.notes or inv.terms %}
   <footer class="foot">
-    {% if inv.notes %}<section><div class="label">Notes</div><p dir="auto">{{ inv.notes }}</p></section>{% endif %}
-    {% if inv.terms %}<section><div class="label">Terms</div><p dir="auto">{{ inv.terms }}</p></section>{% endif %}
+    {% if inv.notes %}<section><div class="label">{{ w.notes }}</div><p><bdi>{{ inv.notes }}</bdi></p></section>{% endif %}
+    {% if inv.terms %}<section><div class="label">{{ w.terms }}</div><p><bdi>{{ inv.terms }}</bdi></p></section>{% endif %}
   </footer>
   {% endif %}
 
-  {% if branded %}<div class="made-with">Made with {{ product }}</div>{% endif %}
+  {% if branded %}<div class="made-with" dir="ltr">Made with {{ product }}</div>{% endif %}
 </article>
 </body>
 </html>

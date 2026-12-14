@@ -12,7 +12,15 @@ from sqlalchemy.orm import selectinload
 from app.auth.deps import CurrentUser, SessionDep
 from app.auth.security import verify_password
 from app.auth.session import clear_session_cookie
-from app.models import AiUsageLog, Client, InvoiceEmail, LoginAttempt, User
+from app.models import (
+    AiUsageLog,
+    ApiKey,
+    Client,
+    InvoiceEmail,
+    LoginAttempt,
+    RecurringSchedule,
+    User,
+)
 from app.models import Invoice as InvoiceRow
 from app.schemas.auth import DeleteAccountRequest
 from app.schemas.saved import ClientOut
@@ -45,6 +53,13 @@ async def export(user: CurrentUser, session: SessionDep):
         .where(InvoiceEmail.user_id == user.id)
         .order_by(InvoiceEmail.created_at)
     )
+    schedules = await session.scalars(
+        select(RecurringSchedule).where(RecurringSchedule.user_id == user.id)
+    )
+    api_keys = await session.scalars(select(ApiKey).where(ApiKey.user_id == user.id))
+    members = await session.scalars(
+        select(User.email).where(User.team_owner_id == user.id)
+    )
     data = {
         "exported_at": datetime.now(UTC).isoformat(),
         "account": {
@@ -59,6 +74,20 @@ async def export(user: CurrentUser, session: SessionDep):
         "clients": [
             ClientOut.model_validate(row).model_dump(mode="json") for row in clients
         ],
+        "recurring": [
+            {
+                "invoice_id": str(s.source_invoice_id),
+                "frequency": s.frequency,
+                "next": s.next_run_at.isoformat(),
+                "active": s.active,
+                "email_to": s.email_to,
+            }
+            for s in schedules
+        ],
+        "api_keys": [
+            {"name": k.name, "created_at": k.created_at.isoformat()} for k in api_keys
+        ],
+        "team_members": list(members),
         "ai_usage": [
             {"feature": c.feature, "at": c.created_at.isoformat()} for c in ai_calls
         ],

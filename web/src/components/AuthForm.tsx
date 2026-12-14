@@ -7,6 +7,7 @@ import { useSyncExternalStore, useState } from "react";
 import { AuthCard, AuthLink } from "@/components/AuthCard";
 import { useAuth } from "@/components/AuthProvider";
 import { isTooShort, PasswordField } from "@/components/PasswordField";
+import { count } from "@/lib/analytics";
 import { messageFor } from "@/lib/api";
 import { login, signup } from "@/lib/auth";
 
@@ -42,6 +43,7 @@ export function AuthForm({ mode }: { mode: "login" | "signup" }) {
       const user = isSignup
         ? await signup({ email, password, name: name.trim() })
         : await login({ email, password });
+      if (isSignup) count("Signup", window.location.origin);
       setUser(user);
       // `welcome` tells the editor to save the invoice they came in with.
       router.push(isSignup ? "/?welcome=1" : "/");

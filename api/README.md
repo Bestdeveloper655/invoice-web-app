@@ -7,14 +7,18 @@ for setup; interactive docs are at http://localhost:8000/docs.
 
 | Path | Who | Purpose |
 | --- | --- | --- |
-| `GET /health`, `GET /config` | Anyone | Liveness; which optional features are on |
+| `GET /health`, `/ready`, `/config` | Anyone | Liveness; for uptime monitors; which optional features are on |
 | `POST /render`, `POST /totals` | Anyone | Invoice JSON to PDF; authoritative totals |
 | `GET /share/{token}`, `.../pdf` | Link holder | Read-only view of a saved invoice |
 | `/auth/*` | Anyone | Sign up, sign in, Google, password reset, profile |
-| `/invoices/*` | Signed in | History, saving, status, duplicate, PDF, email |
+| `/invoices/*` | Signed in | History, saving, status, duplicate, convert, PDF, email |
+| `/team/*` | Signed in | Invite, join, leave |
 | `/account/*` | Signed in | Data export and account deletion |
-| `/ai/*` | Signed in | Text, photo or PDF to invoice; improve a description |
+| `/ai/*` | Signed in | Text, photo or PDF to invoice; improve a description; draft a reminder |
 | `/clients/*` | Pro | Saved clients |
+| `/recurring/*` | Pro | Invoices made on a schedule |
+| `/api-keys/*` | Pro owner | Keys for the public API |
+| `POST /v1/pdf` | API key | The public API: invoice JSON to PDF |
 | `/admin/*` | Admin | Usage figures, users, changing a plan |
 
 ## Commands
@@ -25,6 +29,7 @@ ruff check .
 alembic upgrade head
 python -m app.cli make-admin you@example.com
 python -m app.cli purge        # drop expired limits and tokens; run daily
+python -m app.cli run-recurring   # only if the server's own timer is off
 ```
 
 ## Layout

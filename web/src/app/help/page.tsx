@@ -1,5 +1,6 @@
 import { PageShell } from "@/components/PageShell";
 import { CURRENCIES } from "@/lib/invoice/currencies";
+import { LANGUAGES } from "@/lib/invoice/documents";
 
 export const metadata = {
   title: "Help",
@@ -25,8 +26,24 @@ const FAQ = [
     a: "Save it, then choose Copy link to share a page your client can view and download from. You can also download the PDF and attach it to your own email.",
   },
   {
+    q: "Can I make quotes, credit notes or purchase orders?",
+    a: "Yes. Choose the type at the top of the form. Each has its own numbering. A saved quote can be turned into an invoice, and an invoice into a credit note, without typing anything again.",
+  },
+  {
+    q: "Can my client pay online?",
+    a: "Add a payment link from PayPal, Wise, your bank or a similar service, and the invoice shows a Pay online button. The payment goes straight to you and never through us, so mark the invoice as paid once it arrives.",
+  },
+  {
+    q: "Can an invoice be in another language?",
+    a: `Yes. Choose from ${LANGUAGES.length} languages for the printed headings, including Urdu and Arabic, which read right to left. What you type is not translated.`,
+  },
+  {
+    q: "Can invoices repeat by themselves?",
+    a: "With Pro, open a saved invoice and choose Repeat. A new copy is made every week, month, quarter or year, with the next number and new dates.",
+  },
+  {
     q: "What can the AI do?",
-    a: "Describe the job in plain words, or upload a photo or PDF, and it fills in the invoice for you to check. It can also tidy up a line's description. Free accounts get 3 uses. Always check the figures before you send an invoice.",
+    a: "Describe the job in plain words, or upload a photo or PDF, and it fills in the invoice for you to check. It can also tidy up a line's description and draft a payment reminder. Free accounts get 3 uses. Always check the figures before you send an invoice.",
   },
   {
     q: "How are invoice numbers chosen?",

@@ -12,6 +12,8 @@ export type User = {
   has_password: boolean;
   logo_data_uri: string | null;
   sender: Party;
+  /** For a team member, whose account they are working in. */
+  team_owner: string | null;
 };
 
 export function signup(body: {

@@ -1,3 +1,4 @@
+import uuid
 from typing import Literal
 
 from pydantic import BaseModel, Field
@@ -31,6 +32,17 @@ class RewriteRequest(BaseModel):
 
 class RewriteResponse(BaseModel):
     text: str
+    quota_remaining: int
+
+
+class ReminderRequest(BaseModel):
+    invoice_id: uuid.UUID
+    tone: Literal["friendly", "firm"] = "friendly"
+
+
+class ReminderResponse(BaseModel):
+    subject: str
+    body: str
     quota_remaining: int
 
 

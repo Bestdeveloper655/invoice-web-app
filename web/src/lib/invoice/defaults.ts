@@ -1,4 +1,5 @@
 import { detectCurrency } from "./currencies";
+import { KINDS } from "./documents";
 import { toMajorString, toMinor } from "./money";
 import type { Adjustment, Invoice, LineItem } from "./types";
 
@@ -12,9 +13,18 @@ export function blankLineItem(): LineItem {
   return { id: newId(), description: "", quantity: "1", rate_minor: 0 };
 }
 
-function isoDate(offsetDays = 0): string {
+/** A date on the visitor's own calendar, counted from today. */
+export function localDate({ days = 0, months = 0 } = {}): string {
   const d = new Date();
-  d.setDate(d.getDate() + offsetDays);
+  if (months) {
+    // The 1st first: setting the month on the 31st skips over a short one.
+    const day = d.getDate();
+    d.setDate(1);
+    d.setMonth(d.getMonth() + months);
+    const last = new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate();
+    d.setDate(Math.min(day, last));
+  }
+  d.setDate(d.getDate() + days);
   // Local calendar date. toISOString() is UTC, which is still yesterday for the
   // first hours of the day anywhere east of Greenwich.
   const pad = (n: number) => String(n).padStart(2, "0");
@@ -23,10 +33,12 @@ function isoDate(offsetDays = 0): string {
 
 export function blankInvoice(): Invoice {
   return {
-    number: "INV-0001",
+    type: "invoice",
+    language: "en",
+    number: KINDS.invoice.firstNumber,
     currency: detectCurrency(),
-    issue_date: isoDate(),
-    due_date: isoDate(15),
+    issue_date: localDate(),
+    due_date: localDate({ days: 15 }),
     payment_terms: "",
     sender: { name: "", address: "", email: "", phone: "", tax_number: "" },
     client: { name: "", address: "", email: "", phone: "", tax_number: "" },
@@ -37,6 +49,7 @@ export function blankInvoice(): Invoice {
     amount_paid_minor: 0,
     notes: "",
     terms: "",
+    payment_url: "",
     logo_data_uri: null,
   };
 }

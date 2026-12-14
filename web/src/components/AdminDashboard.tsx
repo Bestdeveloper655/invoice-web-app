@@ -19,6 +19,15 @@ const FEATURES: Record<string, string> = {
   extract: "Invoice from text",
   extract_file: "Invoice from photo or PDF",
   rewrite: "Improve description",
+  reminder: "Payment reminder",
+};
+
+const EVENTS: Record<string, string> = {
+  signup: "Sign-ups",
+  pdf_downloaded: "PDFs downloaded",
+  document_saved: "Documents saved",
+  document_emailed: "Documents emailed",
+  link_opened: "Shared links opened",
 };
 
 /** Single AI calls cost a fraction of a cent, so small sums keep more digits. */
@@ -98,6 +107,30 @@ function Stats() {
           note={`${usd(stats.ai_cost_total_usd)} since launch`}
         />
       </div>
+
+      {stats.events_30d.length > 0 && (
+        <div className="panel overflow-x-auto p-5">
+          <h2 className="mb-3 text-[15px] font-semibold">Activity in the last 30 days</h2>
+          <table className="w-full text-left text-[13.5px]">
+            <thead className="text-[12.5px] text-text-muted">
+              <tr>
+                <th className="pb-2 font-medium">What</th>
+                <th className="pb-2 text-right font-medium">Times</th>
+                <th className="pb-2 text-right font-medium">By guests</th>
+              </tr>
+            </thead>
+            <tbody className="tabular-nums">
+              {stats.events_30d.map((row) => (
+                <tr key={row.name} className="border-t border-border">
+                  <td className="py-2">{EVENTS[row.name] ?? row.name}</td>
+                  <td className="py-2 text-right">{count(row.total)}</td>
+                  <td className="py-2 text-right">{count(row.guests)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
 
       {stats.ai_by_feature_month.length > 0 && (
         <div className="panel overflow-x-auto p-5">

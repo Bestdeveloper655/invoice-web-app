@@ -18,6 +18,7 @@ from app.auth.security import decode_access_token
 from app.config import settings
 from app.db import get_session
 from app.models import User
+from app.services.teams import account_for
 
 # `function` scope commits before the response is sent. The default commits
 # after it, so a client could be told "saved" and then not find the row, or be
@@ -91,6 +92,16 @@ async def current_admin(
     return user
 
 
+async def current_account(
+    user: Annotated[User, Depends(current_user)], session: SessionDep
+) -> User:
+    return await account_for(session, user)
+
+
 CurrentUser = Annotated[User, Depends(current_user)]
+# The account being worked in: the team owner's for a team member, otherwise the
+# user's own. Use this for invoices, clients and limits, and `CurrentUser` for
+# what belongs to the person, such as their password.
+Account = Annotated[User, Depends(current_account)]
 OptionalUser = Annotated[User | None, Depends(optional_user)]
 CurrentAdmin = Annotated[User, Depends(current_admin)]

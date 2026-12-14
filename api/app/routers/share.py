@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import uuid
 
-from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Request, Response, status
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
@@ -16,6 +16,7 @@ from app.routers.pdf import limit_rendering, pdf_response
 from app.schemas.invoice import Style
 from app.schemas.saved import SharedInvoice
 from app.services import invoices as store
+from app.services.events import EventName, track
 from app.services.plans import allowed_style, is_branded
 
 router = APIRouter(prefix="/share", tags=["share"])
@@ -39,8 +40,14 @@ async def _shared(session: AsyncSession, token: uuid.UUID) -> InvoiceRow:
 
 
 @router.get("/{token}", response_model=SharedInvoice)
-async def view(token: uuid.UUID, session: SessionDep, response: Response):
+async def view(
+    token: uuid.UUID,
+    session: SessionDep,
+    response: Response,
+    background: BackgroundTasks,
+):
     row = await _shared(session, token)
+    background.add_task(track, EventName.LINK_OPENED, row.user_id)
     response.headers["Cache-Control"] = "private, no-store"
     return SharedInvoice(
         invoice=store.to_schema(row),

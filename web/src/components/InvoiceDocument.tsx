@@ -1,3 +1,4 @@
+import { labels, paymentHost } from "@/lib/invoice/documents";
 import { formatAmount, lineAmount, normalizeDecimal } from "@/lib/invoice/money";
 import { onAccent, type Style } from "@/lib/invoice/style";
 import type { Invoice, LineItem, Party, Totals } from "@/lib/invoice/types";
@@ -22,13 +23,18 @@ export function InvoiceDocument({
   branded: boolean;
 }) {
   const { currency } = invoice;
+  const w = labels(invoice.language, invoice.type);
   const money = (minor: number) => formatAmount(minor, currency);
   const total = (minor: number) => `${currency} ${money(minor)}`;
+  const isInvoice = invoice.type === "invoice";
+  const payHost = paymentHost(invoice.payment_url);
 
   return (
     <div className="sheet">
       <article
         className={`inv tpl-${style.template} font-${style.font}`}
+        lang={invoice.language}
+        dir={w.dir}
         style={
           {
             "--accent": style.accent,
@@ -42,40 +48,60 @@ export function InvoiceDocument({
               /* eslint-disable-next-line @next/next/no-img-element */
               <img className="logo" src={invoice.logo_data_uri} alt="" />
             )}
-            <h1>Invoice</h1>
+            <h1>{w.title}</h1>
           </div>
           <div className="meta">
             <div>
-              <strong>{invoice.number}</strong>
+              <strong>
+                <bdi>{invoice.number}</bdi>
+              </strong>
             </div>
-            {invoice.issue_date && <div>Issued {invoice.issue_date}</div>}
-            {invoice.due_date && <div>Due {invoice.due_date}</div>}
-            {invoice.payment_terms && <div>{invoice.payment_terms}</div>}
+            {invoice.issue_date && (
+              <div>
+                {w.issued} <Num>{invoice.issue_date}</Num>
+              </div>
+            )}
+            {invoice.due_date && w.date && (
+              <div>
+                {w.date} <Num>{invoice.due_date}</Num>
+              </div>
+            )}
+            {invoice.payment_terms && (
+              <div>
+                <bdi>{invoice.payment_terms}</bdi>
+              </div>
+            )}
           </div>
         </header>
 
         <div className="parties">
-          <PartyBlock label="From" party={invoice.sender} />
-          <PartyBlock label="Bill to" party={invoice.client} />
+          <PartyBlock label={w.from} party={invoice.sender} />
+          <PartyBlock label={w.party} party={invoice.client} />
         </div>
 
         <table className="items">
           <thead>
             <tr>
-              <th style={{ width: "52%" }}>Description</th>
-              <th className="num">Qty</th>
-              <th className="num">Rate</th>
-              <th className="num">Amount</th>
+              <th style={{ width: "52%" }}>{w.description}</th>
+              <th className="num">{w.qty}</th>
+              <th className="num">{w.rate}</th>
+              <th className="num">{w.amount}</th>
             </tr>
           </thead>
           <tbody>
             {invoice.items.map((item, i) => (
               <tr key={i}>
-                <td dir="auto">{item.description}</td>
-                <td className="num">{trimQuantity(item.quantity)}</td>
-                <td className="num">{money(item.rate_minor)}</td>
+                <td>
+                  <bdi>{item.description}</bdi>
+                </td>
                 <td className="num">
-                  {money(lineAmount(item.quantity, item.rate_minor))}
+                  <Num>{trimQuantity(item.quantity)}</Num>
+                </td>
+                <td className="num">
+                  <Num>{money(item.rate_minor)}</Num>
+                </td>
+                <td className="num">
+                  <Num>{money(lineAmount(item.quantity, item.rate_minor))}</Num>
                 </td>
               </tr>
             ))}
@@ -84,45 +110,78 @@ export function InvoiceDocument({
 
         <table className="totals">
           <tbody>
-            <Row label="Subtotal" value={money(totals.subtotal_minor)} />
+            <Row label={w.subtotal} value={money(totals.subtotal_minor)} />
             {totals.discount_minor !== 0 && (
               <Row
-                label={`Discount${percentSuffix(invoice.discount)}`}
+                label={w.discount}
+                rate={percent(invoice.discount)}
                 value={`-${money(totals.discount_minor)}`}
               />
             )}
             {totals.tax_minor !== 0 && (
               <Row
-                label={`Tax${percentSuffix(invoice.tax)}`}
+                label={w.tax}
+                rate={percent(invoice.tax)}
                 value={money(totals.tax_minor)}
               />
             )}
             {totals.shipping_minor !== 0 && (
-              <Row label="Shipping" value={money(totals.shipping_minor)} />
+              <Row label={w.shipping} value={money(totals.shipping_minor)} />
             )}
-            <Row label="Total" value={total(totals.total_minor)} className="grand" />
-            {totals.amount_paid_minor !== 0 && (
-              <Row label="Amount paid" value={`-${money(totals.amount_paid_minor)}`} />
+            {isInvoice ? (
+              <>
+                <Row label={w.total} value={total(totals.total_minor)} className="grand" />
+                {totals.amount_paid_minor !== 0 && (
+                  <Row
+                    label={w.amount_paid}
+                    value={`-${money(totals.amount_paid_minor)}`}
+                  />
+                )}
+                <Row
+                  label={w.balance_due}
+                  value={total(totals.balance_due_minor)}
+                  className="due"
+                />
+              </>
+            ) : (
+              <Row label={w.total} value={total(totals.total_minor)} className="due" />
             )}
-            <Row
-              label="Balance due"
-              value={total(totals.balance_due_minor)}
-              className="due"
-            />
           </tbody>
         </table>
 
+        {isInvoice && payHost && totals.balance_due_minor > 0 && (
+          <div className="pay">
+            <a
+              href={invoice.payment_url.trim()}
+              target="_blank"
+              rel="noopener noreferrer nofollow"
+            >
+              {w.pay_online}
+            </a>{" "}
+            <Num>{payHost}</Num>
+          </div>
+        )}
+
         {(invoice.notes || invoice.terms) && (
           <footer className="foot">
-            {invoice.notes && <FooterBlock label="Notes" text={invoice.notes} />}
-            {invoice.terms && <FooterBlock label="Terms" text={invoice.terms} />}
+            {invoice.notes && <FooterBlock label={w.notes} text={invoice.notes} />}
+            {invoice.terms && <FooterBlock label={w.terms} text={invoice.terms} />}
           </footer>
         )}
 
-        {branded && <div className="made-with">Made with AI Invoice Generator</div>}
+        {branded && (
+          <div className="made-with" dir="ltr">
+            Made with AI Invoice Generator
+          </div>
+        )}
       </article>
     </div>
   );
+}
+
+/** A figure, kept left-to-right inside a right-to-left document. */
+function Num({ children }: { children: string }) {
+  return <bdi dir="ltr">{children}</bdi>;
 }
 
 function PartyBlock({ label, party }: { label: string; party: Party }) {
@@ -132,25 +191,41 @@ function PartyBlock({ label, party }: { label: string; party: Party }) {
   return (
     <section className="party">
       <div className="label">{label}</div>
-      <strong dir="auto">{party.name}</strong>
-      <p dir="auto">{lines}</p>
+      <strong>
+        <bdi>{party.name}</bdi>
+      </strong>
+      <p>
+        <bdi>{lines}</bdi>
+      </p>
     </section>
   );
 }
 
 function Row({
   label,
+  rate,
   value,
   className,
 }: {
   label: string;
+  rate?: string | null;
   value: string;
   className?: string;
 }) {
   return (
     <tr className={className}>
-      <td>{label}</td>
-      <td className="num">{value}</td>
+      <td>
+        {label}
+        {rate && (
+          <>
+            {" "}
+            <Num>{rate}</Num>
+          </>
+        )}
+      </td>
+      <td className="num">
+        <Num>{value}</Num>
+      </td>
     </tr>
   );
 }
@@ -159,14 +234,16 @@ function FooterBlock({ label, text }: { label: string; text: string }) {
   return (
     <section>
       <div className="label">{label}</div>
-      <p dir="auto">{text}</p>
+      <p>
+        <bdi>{text}</bdi>
+      </p>
     </section>
   );
 }
 
-/** "17" -> " (17%)", matching the template. */
-function percentSuffix(adjustment: Invoice["tax"]): string {
-  return adjustment.type === "percent" ? ` (${trimQuantity(adjustment.value)}%)` : "";
+/** "17" -> "(17%)", matching the template. */
+function percent(adjustment: Invoice["tax"]): string | null {
+  return adjustment.type === "percent" ? `(${trimQuantity(adjustment.value)}%)` : null;
 }
 
 /** 3.00 -> "3", 1.50 -> "1.5" — matches the renderer's `_quantity`. */

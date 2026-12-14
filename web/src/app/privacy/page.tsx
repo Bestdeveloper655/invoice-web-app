@@ -1,5 +1,6 @@
 import { LegalPage } from "@/components/LegalPage";
 import { AD_CLIENT } from "@/lib/ads";
+import { ANALYTICS_DOMAIN } from "@/lib/analytics";
 
 export const metadata = {
   title: "Privacy policy",
@@ -24,12 +25,20 @@ export default function PrivacyPage() {
         <li>the business details, logo, invoices and clients you save;</li>
         <li>
           a record of each AI request and each invoice you email, so that limits can be
-          applied.
+          applied;
         </li>
+        <li>who is on your team, if you invite people.</li>
       </ul>
       <p>
         If you sign in with Google, we receive your name and email address from Google. We
         never see your Google password.
+      </p>
+
+      <h2>Teams</h2>
+      <p>
+        If you join someone&apos;s team, what you create there belongs to their account and
+        stays with it if you leave. People you invite to your team can see your invoices and
+        clients.
       </p>
 
       <h2>AI features</h2>
@@ -44,6 +53,24 @@ export default function PrivacyPage() {
         Each saved invoice has a private link. Anyone you give it to can view that
         invoice. Deleting the invoice stops the link working.
       </p>
+
+      <h2>Counting use</h2>
+      <p>
+        We count how often things like sign-ups and downloads happen, and which account did
+        them. We don&apos;t record what was in the document.
+      </p>
+      {ANALYTICS_DOMAIN && (
+        <p>
+          We also count page visits with Plausible, which uses no cookies and does not
+          identify visitors.
+        </p>
+      )}
+      {process.env.NEXT_PUBLIC_SENTRY_DSN && (
+        <p>
+          If a page breaks, an error report goes to Sentry so that we can fix it. It does
+          not include your invoices or your email address.
+        </p>
+      )}
 
       <h2>Security records</h2>
       <p>

@@ -37,7 +37,19 @@ export const adjustmentSchema = z.object({
 });
 export type Adjustment = z.infer<typeof adjustmentSchema>;
 
+export const DOCUMENT_TYPES = [
+  "invoice",
+  "quote",
+  "credit_note",
+  "purchase_order",
+] as const;
+export type DocumentType = (typeof DOCUMENT_TYPES)[number];
+
+/** Any of the document types. Named for the one most people come for. */
 export const invoiceSchema = z.object({
+  type: z.enum(DOCUMENT_TYPES).default("invoice"),
+  /** The language of the printed labels, not of what the user wrote. */
+  language: z.string().default("en"),
   number: z.string().default("INV-0001"),
   currency: z.string().length(3).default("USD"),
   issue_date: z.string().nullable().default(null),
@@ -56,6 +68,7 @@ export const invoiceSchema = z.object({
 
   notes: z.string().default(""),
   terms: z.string().default(""),
+  payment_url: z.string().default(""),
   logo_data_uri: z.string().nullable().default(null),
 });
 export type Invoice = z.infer<typeof invoiceSchema>;
@@ -82,6 +95,7 @@ export function toWireInvoice(invoice: Invoice) {
   const adjustment = (a: Adjustment) => ({ ...a, value: normalizeDecimal(a.value) });
   return {
     ...invoice,
+    payment_url: invoice.payment_url.trim(),
     tax: adjustment(invoice.tax),
     discount: adjustment(invoice.discount),
     items: invoice.items.map(({ description, quantity, rate_minor }) => ({

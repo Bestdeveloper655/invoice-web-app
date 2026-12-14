@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import time
 from pathlib import Path
 
@@ -13,8 +14,9 @@ from app.auth.rate_limit import MemoryLimiter
 from app.auth.security import hash_password, verify_password
 from app.config import Settings
 from app.pdf.renderer import on_accent, render_html
-from app.schemas.invoice import MAX_LOGO_BYTES, Invoice, Style
+from app.schemas.invoice import MAX_LOGO_BYTES, DocumentType, Invoice, Style
 from app.services.ai.extract import _to_invoice, sniff_type
+from app.services.documents import labels
 from app.services.invoices import increment
 from tests.test_accounts_db import PNG
 from tests.test_ai_extract import raw
@@ -27,6 +29,71 @@ def test_the_web_preview_uses_the_same_stylesheet():
     if not web.exists():
         pytest.skip("web app not checked out")
     assert web.read_text() == (_ROOT / "app/templates/invoice.css").read_text()
+
+
+def test_the_web_preview_uses_the_same_labels():
+    web = _ROOT.parent / "web/src/lib/invoice/labels.json"
+    if not web.exists():
+        pytest.skip("web app not checked out")
+    assert web.read_text("utf-8") == (
+        _ROOT / "app/templates/labels.json"
+    ).read_text("utf-8")
+
+
+def test_every_language_has_every_label():
+    data = json.loads((_ROOT / "app/templates/labels.json").read_text("utf-8"))
+    english = data["languages"]["en"].keys()
+    for code, words in data["languages"].items():
+        assert words.keys() == english, code
+        assert all(words.values()), code
+        for kind in DocumentType:
+            assert labels(code, kind)["title"], (code, kind)
+
+
+def test_documents_print_in_their_language_and_direction():
+    html = render_html(Invoice(language="ur", type="quote", due_date="2027-01-01"))
+    assert 'lang="ur" dir="rtl"' in html
+    assert "کوٹیشن" in html
+    assert "کارآمد تا" in html  # "valid until", not "due"
+
+
+def test_only_an_invoice_shows_what_is_owed():
+    assert "Balance due" in render_html(Invoice())
+    assert "Balance due" not in render_html(Invoice(type="quote"))
+
+
+def test_the_payment_link_shows_only_while_money_is_owed():
+    unpaid = {
+        "payment_url": "https://pay.example.com/a?b=1&c=2",
+        "items": [{"rate_minor": 100}],
+    }
+    html = render_html(Invoice(**unpaid))
+    assert 'href="https://pay.example.com/a?b=1&amp;c=2"' in html
+    assert ">pay.example.com<" in html
+    assert "Pay online" not in render_html(Invoice(**unpaid, amount_paid_minor=100))
+    assert "Pay online" not in render_html(Invoice(**unpaid, type="quote"))
+
+
+@pytest.mark.parametrize(
+    "url",
+    [
+        "javascript:alert(1)",
+        "http://pay.example.com",
+        "https://paypal.com@evil.example/x",
+        'https://x.example/"onmouseover="alert(1)',
+        "https://x.example/\u202etxt",
+        "https://localhost",
+        "pay.example.com",
+    ],
+)
+def test_unsafe_payment_links_are_refused(url):
+    with pytest.raises(ValidationError):
+        Invoice(payment_url=url)
+
+
+def test_unknown_language_is_refused():
+    with pytest.raises(ValidationError):
+        Invoice(language="xx")
 
 
 @pytest.mark.parametrize(

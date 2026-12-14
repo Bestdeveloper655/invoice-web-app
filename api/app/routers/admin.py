@@ -12,11 +12,12 @@ from sqlalchemy import func, or_, select
 
 from app.auth.deps import CurrentAdmin, SessionDep, current_admin
 from app.config import settings
-from app.models import AiUsageLog, Invoice, User
+from app.models import AiUsageLog, Event, Invoice, User
 from app.schemas.admin import (
     AdminStats,
     AdminUser,
     AdminUserList,
+    EventCount,
     FeatureUsage,
     SetPlanRequest,
 )
@@ -64,6 +65,14 @@ async def stats(session: SessionDep):
         .group_by(AiUsageLog.feature)
         .order_by(func.sum(AiUsageLog.cost_usd).desc())
     )
+    events = await session.execute(
+        select(
+            Event.name, func.count(), func.count().filter(Event.user_id.is_(None))
+        )
+        .where(Event.created_at >= recent)
+        .group_by(Event.name)
+        .order_by(func.count().desc())
+    )
     return AdminStats(
         users=await count(User),
         pro_users=await count(User, _pro_now()),
@@ -76,6 +85,10 @@ async def stats(session: SessionDep):
         ai_by_feature_month=[
             FeatureUsage(feature=f, calls=calls, failed=failed, cost_usd=spent)
             for f, calls, failed, spent in by_feature
+        ],
+        events_30d=[
+            EventCount(name=name, total=total, guests=guests)
+            for name, total, guests in events
         ],
     )
 

@@ -8,7 +8,7 @@ from datetime import UTC, datetime
 from urllib.parse import urlencode
 
 import httpx
-from fastapi import APIRouter, HTTPException, Request, status
+from fastapi import APIRouter, BackgroundTasks, HTTPException, Request, status
 from fastapi.responses import RedirectResponse
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -17,6 +17,7 @@ from app.auth.deps import SessionDep
 from app.auth.session import set_session_cookie
 from app.config import settings
 from app.models import User
+from app.services.events import EventName, track
 
 logger = logging.getLogger(__name__)
 
@@ -76,7 +77,11 @@ async def start() -> RedirectResponse:
 
 @router.get("/callback")
 async def callback(
-    request: Request, session: SessionDep, code: str = "", state: str = ""
+    request: Request,
+    session: SessionDep,
+    background: BackgroundTasks,
+    code: str = "",
+    state: str = "",
 ) -> RedirectResponse:
     expected = request.cookies.get(_STATE_COOKIE, "")
     if not (code and state and secrets.compare_digest(state, expected)):
@@ -100,6 +105,8 @@ async def callback(
     # `welcome` tells the editor to save the draft made before signing up.
     response = _to_app("/?welcome=1" if created else "/")
     set_session_cookie(response, user)
+    if created:
+        background.add_task(track, EventName.SIGNUP, user.id)
     return response
 
 

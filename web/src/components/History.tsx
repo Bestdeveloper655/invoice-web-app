@@ -7,7 +7,14 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Notice } from "@/components/Notice";
 import { SignedIn } from "@/components/SignedIn";
 import { messageFor } from "@/lib/api";
+import {
+  chosenStatus,
+  KINDS,
+  STATUS_LABELS,
+  type SettableStatus,
+} from "@/lib/invoice/documents";
 import { formatAmount } from "@/lib/invoice/money";
+import { DOCUMENT_TYPES, type DocumentType } from "@/lib/invoice/types";
 import {
   deleteInvoice,
   downloadSaved,
@@ -31,6 +38,7 @@ export function History() {
 function HistoryList() {
   const router = useRouter();
   const [q, setQ] = useState("");
+  const [type, setType] = useState<DocumentType | "">("");
   const [offset, setOffset] = useState(0);
   const [list, setList] = useState<InvoiceList | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -41,12 +49,12 @@ function HistoryList() {
   const load = useCallback(async () => {
     const ticket = ++latest.current;
     try {
-      const found = await listInvoices({ q, limit: PAGE, offset });
+      const found = await listInvoices({ q, type, limit: PAGE, offset });
       if (ticket === latest.current) setList(found);
     } catch (err) {
       if (ticket === latest.current) setError(messageFor(err));
     }
-  }, [q, offset]);
+  }, [q, type, offset]);
 
   useEffect(() => {
     const timer = setTimeout(load, q ? 250 : 0);
@@ -76,7 +84,7 @@ function HistoryList() {
     );
   }
 
-  if (!list.total && !q) {
+  if (!list.total && !q && !type) {
     return (
       <div className="panel mx-auto max-w-[560px] p-10 text-center">
         <p className="text-[14px] text-text-muted">
@@ -105,6 +113,22 @@ function HistoryList() {
             setOffset(0);
           }}
         />
+        <select
+          aria-label="Show"
+          className="input w-auto"
+          value={type}
+          onChange={(e) => {
+            setType(e.target.value as DocumentType | "");
+            setOffset(0);
+          }}
+        >
+          <option value="">All documents</option>
+          {DOCUMENT_TYPES.map((t) => (
+            <option key={t} value={t}>
+              {KINDS[t].plural}
+            </option>
+          ))}
+        </select>
         <Link href="/?new=1" className="btn btn-neon sm:ml-auto">
           New invoice
         </Link>
@@ -112,7 +136,7 @@ function HistoryList() {
 
       {list.items.length === 0 ? (
         <p className="panel p-8 text-center text-[14px] text-text-muted">
-          Nothing matches “{q}”.
+          {q ? `Nothing matches “${q}”.` : "Nothing of this kind yet."}
         </p>
       ) : (
         <ul className="panel divide-y divide-border">
@@ -133,7 +157,11 @@ function HistoryList() {
                 )
               }
               onDelete={() => {
-                if (window.confirm(`Delete invoice ${item.number}? This can't be undone.`)) {
+                if (
+                  window.confirm(
+                    `Delete ${KINDS[item.type].label.toLowerCase()} ${item.number}? This can't be undone. If it repeats, that stops too.`,
+                  )
+                ) {
                   void act(item.id, () => deleteInvoice(item.id));
                 }
               }}
@@ -184,7 +212,7 @@ function Row({
 }: {
   item: InvoiceSummary;
   busy: boolean;
-  onStatus: (status: "draft" | "sent" | "paid") => void;
+  onStatus: (status: SettableStatus) => void;
   onDownload: () => void;
   onDuplicate: () => void;
   onDelete: () => void;
@@ -197,6 +225,7 @@ function Row({
       >
         <span className="block truncate font-semibold">{item.number}</span>
         <span className="block truncate text-text-muted">
+          {item.type !== "invoice" && `${KINDS[item.type].label} · `}
           {item.client_name || "No client name"}
           {item.issue_date && ` · ${item.issue_date}`}
         </span>
@@ -210,13 +239,16 @@ function Row({
         <select
           aria-label={`Status of ${item.number}`}
           disabled={busy}
-          value={item.status === "overdue" ? "sent" : item.status}
-          onChange={(e) => onStatus(e.target.value as "draft" | "sent" | "paid")}
+          value={chosenStatus(item.status)}
+          onChange={(e) => onStatus(e.target.value as SettableStatus)}
           className="input h-[2rem] w-auto px-2 py-0 text-[12.5px]"
         >
-          <option value="draft">Draft</option>
-          <option value="sent">{item.status === "overdue" ? "Overdue" : "Sent"}</option>
-          <option value="paid">Paid</option>
+          {KINDS[item.type].statuses.map((status) => (
+            <option key={status} value={status}>
+              {/* A sent one past its date shows that instead. */}
+              {STATUS_LABELS[status === chosenStatus(item.status) ? item.status : status]}
+            </option>
+          ))}
         </select>
       </span>
 

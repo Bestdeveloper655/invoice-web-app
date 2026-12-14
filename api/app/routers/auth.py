@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import logging
 from datetime import UTC, datetime, timedelta
 
 from fastapi import (
@@ -41,16 +40,38 @@ from app.schemas.auth import (
     UpdateProfileRequest,
     UserOut,
 )
+from app.schemas.invoice import Party
+from app.services.events import EventName, track
 from app.services.mailer import send_password_reset
-
-logger = logging.getLogger(__name__)
+from app.services.teams import account_for
 
 router = APIRouter(prefix="/auth", tags=["auth"])
 
 
+async def _profile(session: AsyncSession, user: User) -> UserOut:
+    account = await account_for(session, user)
+    return UserOut(
+        id=user.id,
+        email=user.email,
+        name=user.name,
+        plan=account.effective_plan,
+        is_admin=user.is_admin,
+        has_password=user.has_password,
+        logo_data_uri=account.logo_data_uri,
+        sender=Party(**(account.sender or {})),
+        team_owner=None
+        if account is user
+        else (account.sender or {}).get("name") or account.name or account.email,
+    )
+
+
 @router.post("/signup", response_model=UserOut, status_code=status.HTTP_201_CREATED)
 async def signup(
-    body: SignupRequest, request: Request, response: Response, session: SessionDep
+    body: SignupRequest,
+    request: Request,
+    response: Response,
+    background: BackgroundTasks,
+    session: SessionDep,
 ):
     # Accounts carry free AI and email allowances, so unlimited signups would
     # make both unlimited too.
@@ -77,9 +98,10 @@ async def signup(
     )
     session.add(user)
     await session.flush()
+    background.add_task(track, EventName.SIGNUP, user.id)
 
     set_session_cookie(response, user)
-    return user
+    return await _profile(session, user)
 
 
 @router.post("/login", response_model=UserOut)
@@ -114,7 +136,7 @@ async def login(
     await clear_failures(session, email=email)
 
     set_session_cookie(response, user)
-    return user
+    return await _profile(session, user)
 
 
 @router.post("/logout", status_code=status.HTTP_204_NO_CONTENT)
@@ -237,7 +259,7 @@ async def reset_password(
     # password; sending them to a login form to type it again adds nothing.
     await session.flush()
     set_session_cookie(response, user)
-    return user
+    return await _profile(session, user)
 
 
 async def _live_token(session: AsyncSession, token: str) -> PasswordResetToken | None:
@@ -264,8 +286,8 @@ async def _live_token(session: AsyncSession, token: str) -> PasswordResetToken |
 
 
 @router.get("/me", response_model=UserOut)
-async def me(user: CurrentUser):
-    return user
+async def me(user: CurrentUser, session: SessionDep):
+    return await _profile(session, user)
 
 
 @router.patch("/me", response_model=UserOut)
@@ -275,10 +297,17 @@ async def update_me(body: UpdateProfileRequest, user: CurrentUser, session: Sess
     `sender` and `logo_data_uri` live on the user so the From block and logo are
     prefilled on every new invoice instead of being retyped.
     """
+    if user.team_owner_id is not None and (
+        body.sender is not None or "logo_data_uri" in body.model_fields_set
+    ):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Only the account owner can change the business details.",
+        )
     if body.name is not None:
         user.name = body.name.strip()
     if body.sender is not None:
         user.sender = body.sender.model_dump()
     if "logo_data_uri" in body.model_fields_set:
         user.logo_data_uri = body.logo_data_uri  # null clears it
-    return user
+    return await _profile(session, user)

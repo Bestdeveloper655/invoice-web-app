@@ -104,6 +104,15 @@ class Settings(BaseSettings):
     free_history_limit: int = 3
     free_emails_per_month: int = 5
     pro_emails_per_month: int = 200
+    # People a Pro account can add, besides its owner.
+    team_member_limit: int = 5
+    team_invite_ttl_days: int = 7
+    api_max_per_minute: int = 60
+    # How often to look for recurring invoices that are due. They are dated by
+    # the day, so this only decides how early in the day they appear. Each look
+    # wakes a sleeping Neon database, which is why it isn't every minute. 0 turns
+    # it off, for running `python -m app.cli run-recurring` from cron instead.
+    recurring_poll_minutes: int = 60
     # How long Pro keeps working after it expires, so a failed card payment does
     # not lock someone out the same day.
     plan_grace_days: int = 3

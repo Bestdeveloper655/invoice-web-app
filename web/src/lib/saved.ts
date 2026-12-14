@@ -1,15 +1,15 @@
 import { download, request } from "./api";
+import type { DocumentStatus, SettableStatus } from "./invoice/documents";
 import type { Style } from "./invoice/style";
 import {
   toWireInvoice,
+  type DocumentType,
   type Invoice,
   type LineItem,
   type PageSize,
   type Party,
   type Totals,
 } from "./invoice/types";
-
-export type InvoiceStatus = "draft" | "sent" | "paid" | "overdue";
 
 /** An invoice as the API returns it: lines carry no client-side id. */
 export type WireInvoice = Omit<Invoice, "items"> & {
@@ -18,7 +18,7 @@ export type WireInvoice = Omit<Invoice, "items"> & {
 
 export type SavedInvoice = {
   id: string;
-  status: InvoiceStatus;
+  status: DocumentStatus;
   client_id: string | null;
   page_size: PageSize;
   style: Style;
@@ -28,13 +28,14 @@ export type SavedInvoice = {
 
 export type InvoiceSummary = {
   id: string;
+  type: DocumentType;
   number: string;
   client_name: string;
   currency: string;
   total_minor: number;
   issue_date: string | null;
   due_date: string | null;
-  status: InvoiceStatus;
+  status: DocumentStatus;
   share_token: string;
 };
 
@@ -63,6 +64,7 @@ export function saveInvoice(body: SaveBody, id?: string): Promise<SavedInvoice> 
 
 export function listInvoices(params: {
   q: string;
+  type: DocumentType | "";
   limit: number;
   offset: number;
 }): Promise<InvoiceList> {
@@ -71,24 +73,29 @@ export function listInvoices(params: {
     limit: String(params.limit),
     offset: String(params.offset),
   });
+  if (params.type) query.set("type", params.type);
   return request(`/invoices?${query}`);
 }
 
 export const fetchInvoice = (id: string): Promise<SavedInvoice> =>
   request(`/invoices/${id}`);
 
-export const fetchNextNumber = (): Promise<{ number: string }> =>
-  request("/invoices/next-number");
+export const fetchNextNumber = (type: DocumentType): Promise<{ number: string }> =>
+  request(`/invoices/next-number?type=${type}`);
 
 export const duplicateInvoice = (id: string): Promise<SavedInvoice> =>
   request(`/invoices/${id}/duplicate`, "POST");
+
+/** Make an invoice from a quote, or a credit note from an invoice. */
+export const convertInvoice = (id: string, type: DocumentType): Promise<SavedInvoice> =>
+  request(`/invoices/${id}/convert`, "POST", { type });
 
 export const deleteInvoice = (id: string): Promise<void> =>
   request(`/invoices/${id}`, "DELETE");
 
 export const setInvoiceStatus = (
   id: string,
-  status: Exclude<InvoiceStatus, "overdue">,
+  status: SettableStatus,
 ): Promise<SavedInvoice> => request(`/invoices/${id}/status`, "PATCH", { status });
 
 export const emailInvoice = (id: string, to: string): Promise<{ remaining: number }> =>
@@ -122,7 +129,7 @@ export type SharedInvoice = {
   totals: Totals;
   style: Style;
   page_size: PageSize;
-  status: InvoiceStatus;
+  status: DocumentStatus;
   branded: boolean;
 };
 
@@ -135,3 +142,51 @@ export const saveClient = (party: Party, id?: string): Promise<Client> =>
 
 export const deleteClient = (id: string): Promise<void> =>
   request(`/clients/${id}`, "DELETE");
+
+export const FREQUENCIES = [
+  { value: "weekly", label: "Every week" },
+  { value: "monthly", label: "Every month" },
+  { value: "quarterly", label: "Every 3 months" },
+  { value: "yearly", label: "Every year" },
+] as const;
+export type Frequency = (typeof FREQUENCIES)[number]["value"];
+
+export type ScheduleBody = {
+  frequency: Frequency;
+  starts_on: string;
+  /** Null makes the invoice without sending it. */
+  email_to: string | null;
+};
+
+export type Schedule = {
+  id: string;
+  invoice_id: string;
+  number: string;
+  client_name: string;
+  currency: string;
+  total_minor: number;
+  frequency: Frequency;
+  starts_on: string;
+  next_run_at: string;
+  last_run_at: string | null;
+  active: boolean;
+  email_to: string;
+  last_error: string | null;
+};
+
+export const listSchedules = (): Promise<Schedule[]> => request("/recurring");
+
+export const createSchedule = (
+  invoiceId: string,
+  body: ScheduleBody,
+): Promise<Schedule> =>
+  request("/recurring", "POST", { ...body, invoice_id: invoiceId });
+
+export const updateSchedule = (id: string, body: ScheduleBody): Promise<Schedule> =>
+  request(`/recurring/${id}`, "PUT", body);
+
+export const setScheduleActive = (id: string, active: boolean): Promise<Schedule> =>
+  request(`/recurring/${id}`, "PATCH", { active });
+
+export const deleteSchedule = (id: string): Promise<void> =>
+  request(`/recurring/${id}`, "DELETE");

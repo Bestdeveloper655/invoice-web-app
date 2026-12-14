@@ -5,9 +5,11 @@ import { z } from "zod";
 
 import type { User } from "./auth";
 import { blankInvoice, blankLineItem, newId, withCurrency } from "./invoice/defaults";
+import { KINDS } from "./invoice/documents";
 import { DEFAULT_STYLE, styleSchema } from "./invoice/style";
 import {
   invoiceSchema,
+  type DocumentType,
   type Invoice,
   type LineItem,
   type Party,
@@ -19,13 +21,23 @@ const STORAGE_KEY = "invoice:draft:v2";
 const OLD_STORAGE_KEY = "invoice:draft:v1";
 const SAVE_DEBOUNCE_MS = 400;
 
-const STATUSES = ["draft", "sent", "paid", "overdue"] as const;
+const STATUSES = [
+  "draft",
+  "sent",
+  "paid",
+  "accepted",
+  "declined",
+  "overdue",
+  "expired",
+] as const;
 
 const docSchema = z.object({
   invoice: invoiceSchema,
   style: styleSchema,
   pageSize: z.enum(["A4", "Letter"]),
   clientId: z.string().nullable(),
+  /** The number was filled in for them, so it may be changed for them too. */
+  autoNumber: z.boolean().default(false),
   /** Where it lives on the account, or null if it was never saved to one. */
   saved: z
     .object({
@@ -55,6 +67,7 @@ const blankDoc = (): Doc => ({
   style: DEFAULT_STYLE,
   pageSize: "A4",
   clientId: null,
+  autoNumber: true,
   saved: null,
   dirty: false,
 });
@@ -68,6 +81,8 @@ const blankDoc = (): Doc => ({
  */
 export function useInvoice(user: User | null, authLoading: boolean) {
   const [doc, setDoc] = useState<Doc | null>(null);
+  /** Counts blank documents started, so each asks for a number of its own. */
+  const [started, setStarted] = useState(0);
   /** The last version written to this browser, and whether that worked. */
   const [stored, setStored] = useState<{ doc: Doc; ok: boolean } | null>(null);
   const localState: LocalState =
@@ -85,20 +100,17 @@ export function useInvoice(user: User | null, authLoading: boolean) {
     setDoc((current) => forUser(current ?? restore() ?? blankDoc(), userRef.current));
   }, [authLoading, userId]);
 
-  // A fresh draft on an account takes the next free number.
-  const needsNumber =
-    userId !== null &&
-    doc !== null &&
-    doc.saved === null &&
-    doc.invoice.number === blankInvoice().number;
+  // A fresh draft on an account takes the next free number of its type.
+  const numberFor =
+    userId !== null && doc?.autoNumber && !doc.saved ? doc.invoice.type : null;
   useEffect(() => {
-    if (!needsNumber) return;
+    if (!numberFor) return;
     let cancelled = false;
-    fetchNextNumber()
+    fetchNextNumber(numberFor)
       .then(({ number }) => {
         if (cancelled) return;
         setDoc((d) =>
-          d && !d.saved && d.invoice.number === blankInvoice().number
+          d?.autoNumber && !d.saved && d.invoice.type === numberFor
             ? { ...d, invoice: { ...d.invoice, number } }
             : d,
         );
@@ -109,7 +121,7 @@ export function useInvoice(user: User | null, authLoading: boolean) {
     return () => {
       cancelled = true;
     };
-  }, [needsNumber, userId]);
+  }, [numberFor, userId, started]);
 
   useEffect(() => {
     if (!doc) return;
@@ -131,8 +143,25 @@ export function useInvoice(user: User | null, authLoading: boolean) {
   );
 
   const update = useCallback(
-    (fields: Partial<Invoice>) => edit((inv) => ({ ...inv, ...fields })),
-    [edit],
+    (fields: Partial<Invoice>) =>
+      patch((d) => ({
+        invoice: { ...d.invoice, ...fields },
+        autoNumber: d.autoNumber && fields.number === undefined,
+      })),
+    [patch],
+  );
+
+  /** Turn an unsaved draft into another kind of document. */
+  const setType = useCallback(
+    (type: DocumentType) =>
+      patch((d) => ({
+        invoice: {
+          ...d.invoice,
+          type,
+          number: d.autoNumber ? KINDS[type].firstNumber : d.invoice.number,
+        },
+      })),
+    [patch],
   );
 
   const setCurrency = useCallback(
@@ -179,12 +208,19 @@ export function useInvoice(user: User | null, authLoading: boolean) {
   );
 
   const applyExtracted = useCallback(
-    (draft: WireInvoice) => edit((inv) => mergeExtracted(inv, draft)),
-    [edit],
+    (draft: WireInvoice) =>
+      patch((d) => ({
+        invoice: mergeExtracted(d.invoice, draft),
+        autoNumber: d.autoNumber && !draft.number,
+      })),
+    [patch],
   );
 
   /** Start again from a blank invoice with the account's details filled in. */
-  const reset = useCallback(() => setDoc(forUser(blankDoc(), userRef.current)), []);
+  const reset = useCallback(() => {
+    setDoc(forUser(blankDoc(), userRef.current));
+    setStarted((n) => n + 1);
+  }, []);
 
   /** Show an invoice from the account. */
   const open = useCallback((saved: SavedInvoice) => {
@@ -195,6 +231,7 @@ export function useInvoice(user: User | null, authLoading: boolean) {
       style: saved.style,
       pageSize: saved.page_size,
       clientId: saved.client_id,
+      autoNumber: false,
       saved: place(saved, owner.id),
       dirty: false,
     });
@@ -221,6 +258,7 @@ export function useInvoice(user: User | null, authLoading: boolean) {
         ? {
             ...d,
             saved: where,
+            autoNumber: false,
             dirty: d.invoice !== doc.invoice,
             // The server fills in a number that was left blank.
             invoice: d.invoice.number.trim()
@@ -242,6 +280,7 @@ export function useInvoice(user: User | null, authLoading: boolean) {
     localState,
     patch,
     update,
+    setType,
     setCurrency,
     updateItem,
     addItem,

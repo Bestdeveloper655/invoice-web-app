@@ -18,6 +18,7 @@ import { SheetControls } from "@/components/SheetControls";
 import { SiteFooter } from "@/components/SiteFooter";
 import { SiteHeader } from "@/components/SiteHeader";
 import { rewriteDescription } from "@/lib/ai";
+import { count } from "@/lib/analytics";
 import { ApiError, messageFor } from "@/lib/api";
 import { DEFAULT_STYLE } from "@/lib/invoice/style";
 import { computeTotals } from "@/lib/invoice/totals";
@@ -89,6 +90,7 @@ export function Editor() {
       const saved = user && hasContent(doc.invoice) ? await save() : null;
       if (saved) await downloadSaved(saved.id, doc.invoice.number);
       else await downloadDraft(doc);
+      count("PDF download", window.location.origin);
       if (!user) setMessage({ tone: "info", body: <SignUpPrompt /> });
     } catch (err) {
       setMessage({ tone: "error", body: messageFor(err) });
@@ -219,7 +221,11 @@ export function Editor() {
                 <SavedBar
                   key={doc.saved.id}
                   saved={doc.saved}
-                  clientEmail={invoice.client.email}
+                  invoice={invoice}
+                  isPro={isPro}
+                  ai={ai.status}
+                  onAiRemaining={ai.setRemaining}
+                  onConverted={open}
                   onSaved={editor.setStatus}
                   saveFirst={save}
                 />
@@ -262,7 +268,9 @@ export function Editor() {
                         ? improve
                         : undefined
                     }
+                    typeLocked={doc.saved !== null}
                     onUpdate={editor.update}
+                    onType={editor.setType}
                     onCurrency={editor.setCurrency}
                     onUpdateItem={editor.updateItem}
                     onAddItem={editor.addItem}

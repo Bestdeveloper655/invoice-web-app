@@ -117,6 +117,11 @@ function AccountMenu({ user }: { user: User }) {
               {isPro && <span className="ml-1.5 text-text-faint">Pro</span>}
             </div>
             <div className="truncate text-[12px] text-text-faint">{user.email}</div>
+            {user.team_owner && (
+              <div className="truncate text-[12px] text-text-faint">
+                Working in {user.team_owner}&apos;s account
+              </div>
+            )}
           </div>
           <MenuLink href="/history" onSelect={close}>
             Invoice history
@@ -124,6 +129,11 @@ function AccountMenu({ user }: { user: User }) {
           {isPro && (
             <MenuLink href="/clients" onSelect={close}>
               Clients
+            </MenuLink>
+          )}
+          {isPro && (
+            <MenuLink href="/recurring" onSelect={close}>
+              Recurring
             </MenuLink>
           )}
           <MenuLink href="/settings" onSelect={close}>

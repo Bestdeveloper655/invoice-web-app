@@ -1,7 +1,19 @@
 "use client";
 
+import { useEffect } from "react";
+
+import { report } from "@/lib/monitoring";
+
 /** Anything that throws while rendering a page. */
-export default function ErrorPage({ reset }: { reset: () => void }) {
+export default function ErrorPage({
+  error,
+  reset,
+}: {
+  error: Error;
+  reset: () => void;
+}) {
+  useEffect(() => report(error), [error]);
+
   return (
     <main className="mx-auto max-w-[480px] px-6 py-24 text-center">
       <h1 className="display text-[28px] font-extrabold">Something went wrong</h1>

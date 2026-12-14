@@ -8,7 +8,13 @@ import { registerHooks } from "node:module";
 import { test } from "node:test";
 
 // The app's imports have no extension, which its bundler allows and Node doesn't.
+// Node also wants JSON imports marked as such.
 registerHooks({
+  load(url, context, next) {
+    return url.endsWith(".json")
+      ? next(url, { ...context, importAttributes: { type: "json" } })
+      : next(url, context);
+  },
   resolve(specifier, context, next) {
     try {
       return next(specifier, context);
@@ -21,8 +27,13 @@ registerHooks({
 
 const money = await import("../src/lib/invoice/money.ts");
 const { computeTotals } = await import("../src/lib/invoice/totals.ts");
-const { blankInvoice, withCurrency } = await import("../src/lib/invoice/defaults.ts");
+const { blankInvoice, localDate, withCurrency } = await import("../src/lib/invoice/defaults.ts");
 const { toWireInvoice } = await import("../src/lib/invoice/types.ts");
+const { CURRENCIES, currencyFor } = await import("../src/lib/invoice/currencies.ts");
+const { KINDS, labels, LANGUAGES, paymentHost } = await import(
+  "../src/lib/invoice/documents.ts"
+);
+const { privateUrl } = await import("../src/lib/privateUrl.ts");
 const { onAccent } = await import("../src/lib/invoice/style.ts");
 
 test("typed amounts are read the way they were meant", () => {
@@ -114,4 +125,78 @@ test("new invoices are dated by the local calendar", () => {
 test("text on the accent colour stays readable", () => {
   assert.equal(onAccent("#ffffff"), "#111113");
   assert.equal(onAccent("#111113"), "#ffffff");
+});
+
+test("currencies are unique and cover each region once", () => {
+  const codes = CURRENCIES.map((c) => c.code);
+  assert.equal(new Set(codes).size, codes.length);
+  const regions = CURRENCIES.flatMap((c) => c.regions?.split(" ") ?? []);
+  assert.equal(new Set(regions).size, regions.length);
+  for (const { code } of CURRENCIES) {
+    // The browser's own data is the check on decimal places. A few differ
+    // because it follows everyday use where ISO 4217 keeps two decimals.
+    const everyday = new Intl.NumberFormat("en", { style: "currency", currency: code });
+    const digits = everyday.resolvedOptions().maximumFractionDigits;
+    if (digits !== 0) assert.equal(money.exponent(code), digits, code);
+  }
+});
+
+test("a visitor's currency is guessed from their locale", () => {
+  assert.equal(currencyFor("en-PK"), "PKR");
+  assert.equal(currencyFor("de"), "EUR");
+  assert.equal(currencyFor("fr-CI"), "XOF");
+  assert.equal(currencyFor("en-US"), "USD");
+  assert.equal(currencyFor("not a locale"), "USD");
+});
+
+test("each document type has its words in every language", () => {
+  for (const { code } of LANGUAGES) {
+    for (const type of Object.keys(KINDS) as Array<keyof typeof KINDS>) {
+      const words = labels(code, type);
+      assert.ok(words.title && words.party, `${code} ${type}`);
+    }
+  }
+  assert.equal(labels("en", "quote").date, "Valid until");
+  assert.equal(labels("en", "credit_note").date, null);
+  assert.equal(labels("ur", "invoice").dir, "rtl");
+});
+
+test("only real https links become a payment button", () => {
+  assert.equal(paymentHost(" https://paypal.me/acme "), "paypal.me");
+  for (const bad of [
+    "",
+    "paypal.me/acme",
+    "http://paypal.me",
+    "javascript:alert(1)",
+    "https://paypal.com@evil.example",
+    "https://localhost",
+  ]) {
+    assert.equal(paymentHost(bad), null, bad);
+  }
+});
+
+test("a month from the 31st lands on the last day, not past it", () => {
+  const RealDate = Date;
+  // @ts-expect-error -- a fixed "today" for this test only
+  globalThis.Date = class extends RealDate {
+    constructor(...args: []) {
+      if (args.length) super(...args);
+      else super(2027, 0, 31, 12);
+    }
+  };
+  try {
+    assert.equal(localDate({ months: 1 }), "2027-02-28");
+    assert.equal(localDate({ days: 1 }), "2027-02-01");
+  } finally {
+    globalThis.Date = RealDate;
+  }
+});
+
+test("addresses sent to other services never carry a key", () => {
+  const host = "https://x.example";
+  assert.equal(privateUrl(`${host}/i/abc-123`), `${host}/i/[token]`);
+  assert.equal(privateUrl(`${host}/api/share/abc/pdf`), `${host}/api/share/[token]/pdf`);
+  assert.equal(privateUrl(`${host}/reset-password?token=s3cret`), `${host}/reset-password`);
+  assert.equal(privateUrl(`${host}/join?token=s3cret#x`), `${host}/join`);
+  assert.equal(privateUrl(`${host}/guides/invoice-vs-receipt`), `${host}/guides/invoice-vs-receipt`);
 });

@@ -6,7 +6,7 @@ import { SITE_URL } from "@/lib/site";
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const guides = await listGuides();
   return [
-    ...["", "/guides", "/help", "/privacy", "/terms"].map((path) => ({
+    ...["", "/guides", "/help", "/developers", "/privacy", "/terms"].map((path) => ({
       url: `${SITE_URL}${path}`,
     })),
     ...guides.map((guide) => ({

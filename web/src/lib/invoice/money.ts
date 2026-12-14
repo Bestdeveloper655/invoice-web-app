@@ -6,14 +6,14 @@
  * drift on a customer's invoice total is the one bug this product cannot ship.
  */
 
-const EXPONENTS: Record<string, number> = {
-  JPY: 0, KRW: 0, VND: 0, CLP: 0, ISK: 0, PYG: 0,
-  UGX: 0, RWF: 0, XAF: 0, XOF: 0, XPF: 0, KMF: 0, DJF: 0,
-  BHD: 3, IQD: 3, JOD: 3, KWD: 3, LYD: 3, OMR: 3, TND: 3,
-};
+/** Currencies that don't have two decimal places. Mirrors the API's list. */
+const NO_DECIMALS =
+  "BIF CLP DJF GNF ISK JPY KMF KRW PYG RWF UGX VND VUV XAF XOF XPF".split(" ");
+const THREE_DECIMALS = "BHD IQD JOD KWD LYD OMR TND".split(" ");
 
 export function exponent(currency: string): number {
-  return EXPONENTS[currency.toUpperCase()] ?? 2;
+  const code = currency.toUpperCase();
+  return NO_DECIMALS.includes(code) ? 0 : THREE_DECIMALS.includes(code) ? 3 : 2;
 }
 
 type Decimal = { value: bigint; scale: number };

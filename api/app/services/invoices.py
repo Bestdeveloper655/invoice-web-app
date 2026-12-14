@@ -14,11 +14,19 @@ from sqlalchemy.orm import selectinload
 from app.config import settings
 from app.models import Invoice as InvoiceRow
 from app.models import InvoiceItem, Logo, User
-from app.schemas.invoice import Adjustment, Invoice, LineItem, Party, Style, Totals
+from app.schemas.invoice import (
+    Adjustment,
+    DocumentType,
+    Invoice,
+    LineItem,
+    Party,
+    Style,
+    Totals,
+)
 from app.schemas.saved import SavedInvoice
+from app.services.documents import FIRST_NUMBER
 from app.services.totals import compute
 
-FIRST_NUMBER = "INV-0001"
 _TRAILING_DIGITS = re.compile(r"^(.*?)(\d{1,15})$", re.DOTALL)
 
 
@@ -35,16 +43,15 @@ def increment(number: str) -> str:
     return f"{prefix}{int(digits) + 1:0{len(digits)}d}"
 
 
-async def next_number(session: AsyncSession, user: User) -> str:
-    """The next unused number after the last one this user saved."""
-    candidate = (
-        increment(user.last_invoice_number)
-        if user.last_invoice_number
-        else FIRST_NUMBER
-    )
+async def next_number(session: AsyncSession, user: User, kind: DocumentType) -> str:
+    """The next unused number after the last of this kind the user saved."""
+    last = (user.last_numbers or {}).get(kind)
+    candidate = increment(last) if last else FIRST_NUMBER[kind]
     taken = set(
         await session.scalars(
-            select(InvoiceRow.number).where(InvoiceRow.user_id == user.id)
+            select(InvoiceRow.number).where(
+                InvoiceRow.user_id == user.id, InvoiceRow.type == kind
+            )
         )
     )
     while candidate in taken:
@@ -77,10 +84,17 @@ async def load(
 
 
 async def number_taken(
-    session: AsyncSession, user: User, number: str, *, except_id: uuid.UUID | None
+    session: AsyncSession,
+    user: User,
+    kind: DocumentType,
+    number: str,
+    *,
+    except_id: uuid.UUID | None,
 ) -> bool:
     query = select(InvoiceRow.id).where(
-        InvoiceRow.user_id == user.id, InvoiceRow.number == number
+        InvoiceRow.user_id == user.id,
+        InvoiceRow.type == kind,
+        InvoiceRow.number == number,
     )
     if except_id is not None:
         query = query.where(InvoiceRow.id != except_id)
@@ -100,6 +114,8 @@ async def write(
     """Copy an edited invoice onto its row, freezing the totals."""
     totals = compute(invoice)
 
+    row.type = invoice.type.value
+    row.language = invoice.language
     row.number = invoice.number
     row.currency = invoice.currency
     row.issue_date = invoice.issue_date
@@ -120,6 +136,7 @@ async def write(
     row.amount_paid_minor = totals.amount_paid_minor
     row.notes = invoice.notes
     row.terms = invoice.terms
+    row.payment_url = invoice.payment_url
     row.page_size = page_size
     row.style = style.model_dump(mode="json")
     row.logo = await _logo(session, user, invoice.logo_data_uri)
@@ -134,7 +151,8 @@ async def write(
         for position, item in enumerate(invoice.items)
     ]
 
-    user.last_invoice_number = invoice.number
+    # Reassigned, not mutated: SQLAlchemy doesn't see changes inside a dict.
+    user.last_numbers = {**(user.last_numbers or {}), row.type: invoice.number}
     # Remember the first business details and logo used, so the next invoice
     # starts with them filled in. Later changes are made in settings.
     if not any((user.sender or {}).values()):
@@ -159,6 +177,8 @@ async def _logo(session: AsyncSession, user: User, data_uri: str | None) -> Logo
 
 def to_schema(row: InvoiceRow) -> Invoice:
     return Invoice(
+        type=row.type,
+        language=row.language,
         number=row.number,
         currency=row.currency,
         issue_date=row.issue_date,
@@ -180,6 +200,7 @@ def to_schema(row: InvoiceRow) -> Invoice:
         amount_paid_minor=row.amount_paid_minor,
         notes=row.notes,
         terms=row.terms,
+        payment_url=row.payment_url,
         logo_data_uri=row.logo.data_uri if row.logo else None,
     )
 
@@ -197,14 +218,18 @@ def stored_totals(row: InvoiceRow) -> Totals:
 
 
 def status_of(row: InvoiceRow) -> str:
-    """The stored status, or 'overdue' once a sent invoice passes its due date.
+    """The stored status, or 'overdue' once a sent invoice passes its due date,
+    or 'expired' once a sent quote passes the date it was valid until.
 
     Worked out on read. Storing it would need a job running every night just to
     keep a column true.
     """
     today = datetime.now(UTC).date()
     if row.status == "sent" and row.due_date and row.due_date < today:
-        return "overdue"
+        if row.type == DocumentType.INVOICE:
+            return "overdue"
+        if row.type == DocumentType.QUOTE:
+            return "expired"
     return row.status
 
 

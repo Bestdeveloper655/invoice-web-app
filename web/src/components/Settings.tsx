@@ -3,10 +3,12 @@
 import Link from "next/link";
 import { useState, type ReactNode } from "react";
 
+import { ApiKeySettings } from "@/components/ApiKeySettings";
 import { useAuth } from "@/components/AuthProvider";
 import { Notice } from "@/components/Notice";
 import { LogoField, PartyFields } from "@/components/SenderFields";
 import { SignedIn } from "@/components/SignedIn";
+import { TeamSettings } from "@/components/TeamSettings";
 import { messageFor } from "@/lib/api";
 import { deleteAccount, exportData, updateMe, type User } from "@/lib/auth";
 import { clearLocalDraft } from "@/lib/useInvoice";
@@ -17,6 +19,14 @@ export function Settings() {
       {(user) => (
         <div className="mx-auto max-w-[720px] space-y-5">
           <Details user={user} />
+          <Section title="Team">
+            <TeamSettings user={user} />
+          </Section>
+          {!user.team_owner && (
+            <Section title="API keys">
+              <ApiKeySettings isPro={user.plan === "pro"} />
+            </Section>
+          )}
           <YourData />
           <DeleteAccount user={user} />
         </div>
@@ -36,6 +46,8 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
 
 function Details({ user }: { user: User }) {
   const { setUser } = useAuth();
+  // The business details shown to a team member are the owner's to change.
+  const member = user.team_owner !== null;
   const [name, setName] = useState(user.name);
   const [sender, setSender] = useState(user.sender);
   const [logo, setLogo] = useState(user.logo_data_uri);
@@ -49,8 +61,13 @@ function Details({ user }: { user: User }) {
     setBusy(true);
     setResult(null);
     try {
-      setUser(await updateMe({ name, sender, logo_data_uri: logo }));
-      setResult({ tone: "info", text: "Saved. New invoices will start with these details." });
+      setUser(
+        await updateMe(member ? { name } : { name, sender, logo_data_uri: logo }),
+      );
+      setResult({
+        tone: "info",
+        text: member ? "Saved." : "Saved. New invoices will start with these details.",
+      });
     } catch (err) {
       setResult({ tone: "error", text: messageFor(err) });
     } finally {
@@ -77,16 +94,20 @@ function Details({ user }: { user: User }) {
             Signed in as {user.email}
           </p>
         </div>
-        <PartyFields
-          label="Business details for new invoices"
-          idPrefix="profile"
-          party={sender}
-          onChange={(patch) => setSender((s) => ({ ...s, ...patch }))}
-        />
-        <div>
-          <span className="input-label">Logo</span>
-          <LogoField value={logo} onChange={setLogo} />
-        </div>
+        {!member && (
+          <>
+            <PartyFields
+              label="Business details for new invoices"
+              idPrefix="profile"
+              party={sender}
+              onChange={(patch) => setSender((s) => ({ ...s, ...patch }))}
+            />
+            <div>
+              <span className="input-label">Logo</span>
+              <LogoField value={logo} onChange={setLogo} />
+            </div>
+          </>
+        )}
         {result && <Notice tone={result.tone}>{result.text}</Notice>}
         <button type="submit" disabled={busy} className="btn btn-neon">
           {busy ? "Saving…" : "Save details"}
@@ -148,7 +169,7 @@ function DeleteAccount({ user }: { user: User }) {
     <Section title="Delete account">
       <p className="mb-4 text-[13.5px]" style={{ color: "var(--form-label)" }}>
         Deletes your account, invoices and clients straight away. Links you shared stop
-        working. This can&apos;t be undone.
+        working, and anyone on your team loses access. This can&apos;t be undone.
       </p>
       {!open ? (
         <button type="button" className="btn btn-ghost" onClick={() => setOpen(true)}>

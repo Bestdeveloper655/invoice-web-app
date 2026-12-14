@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Archivo, Inter } from "next/font/google";
 import "./globals.css";
 
+import { Analytics } from "@/components/Analytics";
 import { AuthProvider } from "@/components/AuthProvider";
 import { CookieBanner } from "@/components/CookieConsent";
 import { SITE_NAME, SITE_URL } from "@/lib/site";
@@ -51,6 +52,7 @@ export default function RootLayout({
         <AuthProvider>
           {children}
           <CookieBanner />
+          <Analytics />
         </AuthProvider>
       </body>
     </html>

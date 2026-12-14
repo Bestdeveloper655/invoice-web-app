@@ -8,27 +8,12 @@ PDF that disagree by a cent is the worst bug this product can ship.
 from decimal import ROUND_HALF_UP, Decimal
 
 # ISO 4217 exponents that aren't 2. Everything else defaults to 2.
+# Mirrored by web/src/lib/invoice/money.ts.
 _EXPONENTS = {
-    "JPY": 0,
-    "KRW": 0,
-    "VND": 0,
-    "CLP": 0,
-    "ISK": 0,
-    "PYG": 0,
-    "UGX": 0,
-    "RWF": 0,
-    "XAF": 0,
-    "XOF": 0,
-    "XPF": 0,
-    "KMF": 0,
-    "DJF": 0,
-    "BHD": 3,
-    "IQD": 3,
-    "JOD": 3,
-    "KWD": 3,
-    "LYD": 3,
-    "OMR": 3,
-    "TND": 3,
+    **dict.fromkeys(
+        "BIF CLP DJF GNF ISK JPY KMF KRW PYG RWF UGX VND VUV XAF XOF XPF".split(), 0
+    ),
+    **dict.fromkeys("BHD IQD JOD KWD LYD OMR TND".split(), 3),
 }
 
 

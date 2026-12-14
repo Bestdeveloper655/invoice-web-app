@@ -51,3 +51,11 @@ export function rewriteDescription(
 ): Promise<{ text: string; quota_remaining: number }> {
   return request("/ai/rewrite", "POST", { text });
 }
+
+/** Draft an email asking for payment. It is never sent from here. */
+export function writeReminder(
+  invoiceId: string,
+  tone: "friendly" | "firm",
+): Promise<{ subject: string; body: string; quota_remaining: number }> {
+  return request("/ai/reminder", "POST", { invoice_id: invoiceId, tone });
+}

@@ -38,6 +38,7 @@ export function SiteFooter() {
               <FooterLink href="/history">Invoice history</FooterLink>
               <FooterLink href="/guides">Guides</FooterLink>
               <FooterLink href="/help">Help &amp; FAQ</FooterLink>
+              <FooterLink href="/developers">API</FooterLink>
             </ul>
           </nav>
 

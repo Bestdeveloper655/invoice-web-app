@@ -8,6 +8,7 @@ import asyncio
 from decimal import Decimal
 from functools import partial
 from pathlib import Path
+from urllib.parse import urlsplit
 
 from jinja2 import Environment, FileSystemLoader, select_autoescape
 from markupsafe import Markup
@@ -15,6 +16,7 @@ from playwright.async_api import Browser
 
 from app.config import settings
 from app.schemas.invoice import Invoice, Party, Style, Totals
+from app.services.documents import labels
 from app.services.money import format_amount
 from app.services.totals import compute
 
@@ -65,6 +67,8 @@ def render_html(
     return _env.get_template("invoice.html").render(
         inv=inv,
         t=totals or compute(inv),
+        w=labels(inv.language, inv.type),
+        pay_host=urlsplit(inv.payment_url).hostname,
         css=_CSS,
         style=style,
         on_accent=on_accent(style.accent),

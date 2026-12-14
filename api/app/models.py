@@ -85,10 +85,18 @@ class User(Base):
     # Default sender block, so the "From" section is prefilled on every invoice.
     sender: Mapped[dict] = mapped_column(JSONB, default=dict)
 
-    # The number most recently used, which the next one counts on from. Kept
-    # here rather than read off the newest invoice so that deleting an invoice
-    # does not put its number back into circulation.
-    last_invoice_number: Mapped[str | None] = mapped_column(String(80), default=None)
+    # The number most recently used for each document type, which the next one
+    # counts on from. Kept here rather than read off the newest document so that
+    # deleting one does not put its number back into circulation.
+    last_numbers: Mapped[dict] = mapped_column(
+        JSONB, default=dict, server_default="{}"
+    )
+
+    # Set while this person works in someone else's account. Their own data stays
+    # on their own row and is there again when they leave. See services/teams.py.
+    team_owner_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("users.id", ondelete="SET NULL"), default=None, index=True
+    )
 
     created_at: Mapped[datetime] = _created_at()
 
@@ -236,6 +244,12 @@ class Invoice(Base):
         ForeignKey("clients.id", ondelete="SET NULL"), default=None, index=True
     )
 
+    type: Mapped[str] = mapped_column(
+        String(20), default="invoice", server_default="invoice"
+    )
+    language: Mapped[str] = mapped_column(
+        String(5), default="en", server_default="en"
+    )
     number: Mapped[str] = mapped_column(String(80))
     currency: Mapped[str] = mapped_column(String(3))
     issue_date: Mapped[date | None] = mapped_column(Date, default=None)
@@ -264,6 +278,10 @@ class Invoice(Base):
 
     notes: Mapped[str] = mapped_column(Text, default="")
     terms: Mapped[str] = mapped_column(Text, default="")
+    # Where the customer can pay. The user's own link from their own provider.
+    payment_url: Mapped[str] = mapped_column(
+        String(500), default="", server_default=""
+    )
 
     # How it looks. Anything but the defaults only applies while on Pro.
     page_size: Mapped[str] = mapped_column(
@@ -297,7 +315,10 @@ class Invoice(Base):
         # The history list is "my most recent invoices", so this is the index
         # that matters most.
         Index("ix_invoices_user_created", "user_id", "created_at"),
-        UniqueConstraint("user_id", "number", name="uq_invoices_user_number"),
+        # Per type: an invoice and a quote may both be number 2026-001.
+        UniqueConstraint(
+            "user_id", "type", "number", name="uq_invoices_user_type_number"
+        ),
     )
 
 
@@ -341,11 +362,10 @@ class InvoiceEmail(Base):
 
 
 class RecurringSchedule(Base):
-    """Generates a fresh invoice from a source invoice on a cadence.
+    """Makes a copy of an invoice on a cadence, and can email it.
 
-    With no email in this phase the generated invoice lands in the user's
-    history for them to download — the schedule creates the work, delivery
-    stays manual.
+    See services/recurring.py for how the dates are worked out and what stops
+    the same period being billed twice.
     """
 
     __tablename__ = "recurring_schedules"
@@ -361,10 +381,73 @@ class RecurringSchedule(Base):
     frequency: Mapped[str] = mapped_column(
         String(20)
     )  # weekly|monthly|quarterly|yearly
+    # Each date is counted from the first, not from the one before, so a schedule
+    # that starts on the 31st returns to the 31st after a short month.
+    starts_on: Mapped[date] = mapped_column(Date, server_default=func.current_date())
+    runs: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
     next_run_at: Mapped[date] = mapped_column(Date, index=True)
     last_run_at: Mapped[date | None] = mapped_column(Date, default=None)
     active: Mapped[bool] = mapped_column(Boolean, default=True)
+    # Blank means make the invoice but leave sending it to the user.
+    email_to: Mapped[str] = mapped_column(String(320), default="", server_default="")
+    # Why the last run didn't go to plan, in words for the user.
+    last_error: Mapped[str | None] = mapped_column(Text, default=None)
     created_at: Mapped[datetime] = _created_at()
+
+    source: Mapped[Invoice] = relationship()
+
+
+class ApiKey(Base):
+    """A key for the public API. Only its hash is stored."""
+
+    __tablename__ = "api_keys"
+
+    id: Mapped[uuid.UUID] = _pk()
+    user_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), index=True
+    )
+    name: Mapped[str] = mapped_column(String(80))
+    # The first few characters, so a user can tell their keys apart.
+    prefix: Mapped[str] = mapped_column(String(20))
+    key_hash: Mapped[str] = mapped_column(String(64), unique=True)
+    last_used_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), default=None
+    )
+    created_at: Mapped[datetime] = _created_at()
+
+
+class TeamInvite(Base):
+    """An invitation to work in someone's account. Deleted once accepted."""
+
+    __tablename__ = "team_invites"
+
+    id: Mapped[uuid.UUID] = _pk()
+    owner_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE")
+    )
+    email: Mapped[str] = mapped_column(String(320))
+    token_hash: Mapped[str] = mapped_column(String(64), unique=True)
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    created_at: Mapped[datetime] = _created_at()
+
+    __table_args__ = (
+        UniqueConstraint("owner_id", "email", name="uq_team_invites_owner_email"),
+    )
+
+
+class Event(Base):
+    """Something worth counting: a signup, a download. Never what was in it."""
+
+    __tablename__ = "events"
+
+    id: Mapped[uuid.UUID] = _pk()
+    name: Mapped[str] = mapped_column(String(40))
+    user_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("users.id", ondelete="SET NULL"), default=None
+    )
+    created_at: Mapped[datetime] = _created_at()
+
+    __table_args__ = (Index("ix_events_name_created", "name", "created_at"),)
 
 
 class AiUsageLog(Base):
@@ -381,7 +464,7 @@ class AiUsageLog(Base):
     user_id: Mapped[uuid.UUID | None] = mapped_column(
         ForeignKey("users.id", ondelete="SET NULL"), default=None
     )
-    feature: Mapped[str] = mapped_column(String(40))  # extract|extract_file|rewrite
+    feature: Mapped[str] = mapped_column(String(40))  # see app/routers/ai.py
     model: Mapped[str] = mapped_column(String(60))
     input_tokens: Mapped[int] = mapped_column(Integer, default=0)
     output_tokens: Mapped[int] = mapped_column(Integer, default=0)

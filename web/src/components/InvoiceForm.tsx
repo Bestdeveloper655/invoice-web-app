@@ -4,8 +4,17 @@ import { useState, type ReactNode } from "react";
 
 import { LogoField, PartyFields } from "@/components/SenderFields";
 import { CURRENCIES } from "@/lib/invoice/currencies";
+import { KINDS, labels, LANGUAGES, paymentHost } from "@/lib/invoice/documents";
 import { formatAmount, lineAmount, toMajorString, toMinor } from "@/lib/invoice/money";
-import type { Adjustment, Invoice, LineItem, Party, Totals } from "@/lib/invoice/types";
+import {
+  DOCUMENT_TYPES,
+  type Adjustment,
+  type DocumentType,
+  type Invoice,
+  type LineItem,
+  type Party,
+  type Totals,
+} from "@/lib/invoice/types";
 import type { LocalState } from "@/lib/useInvoice";
 
 /**
@@ -22,7 +31,9 @@ export function InvoiceForm({
   localState,
   billToExtra,
   onImprove,
+  typeLocked,
   onUpdate,
+  onType,
   onCurrency,
   onUpdateItem,
   onAddItem,
@@ -36,7 +47,10 @@ export function InvoiceForm({
   billToExtra?: ReactNode;
   /** Rewrite a line's description with AI. Absent when AI isn't available. */
   onImprove?: (text: string) => Promise<string>;
+  /** A saved document keeps its type. Converting it makes a new one. */
+  typeLocked: boolean;
   onUpdate: (patch: Partial<Invoice>) => void;
+  onType: (type: DocumentType) => void;
   onCurrency: (currency: string) => void;
   onUpdateItem: (id: string, patch: Partial<LineItem>) => void;
   onAddItem: () => void;
@@ -45,6 +59,10 @@ export function InvoiceForm({
 }) {
   const { currency } = invoice;
   const money = (minor: number) => formatAmount(minor, currency);
+  const kind = KINDS[invoice.type];
+  const words = labels("en", invoice.type);
+  const isInvoice = invoice.type === "invoice";
+  const badLink = invoice.payment_url.trim() !== "" && !paymentHost(invoice.payment_url);
 
   const patchParty = (key: "sender" | "client") => (patch: Partial<Party>) =>
     onUpdate({ [key]: { ...invoice[key], ...patch } } as Partial<Invoice>);
@@ -52,7 +70,7 @@ export function InvoiceForm({
   return (
     <div className="form-card p-5 sm:p-9">
       <div className="mb-5 flex items-center justify-between">
-        <b className="text-[14.5px]">Your invoice</b>
+        <b className="text-[14.5px]">Your {kind.label.toLowerCase()}</b>
         <span className="saved-tick" aria-live="polite">
           {localState === "saving"
             ? "Saving…"
@@ -69,16 +87,31 @@ export function InvoiceForm({
         />
 
         <div className="w-full sm:w-[280px]">
-          <div className="display text-right text-[32px] font-extrabold tracking-[0.04em]">
-            INVOICE
+          <div className="display text-right text-[26px] font-extrabold uppercase leading-tight tracking-[0.04em]">
+            {kind.label}
           </div>
           <div className="mt-3.5">
-            <MetaRow label="#" htmlFor="invoice-number">
+            <MetaRow label="Type" htmlFor="document-type">
+              <select
+                id="document-type"
+                className="input disabled:opacity-60"
+                value={invoice.type}
+                disabled={typeLocked}
+                onChange={(e) => onType(e.target.value as DocumentType)}
+              >
+                {DOCUMENT_TYPES.map((type) => (
+                  <option key={type} value={type}>
+                    {KINDS[type].label}
+                  </option>
+                ))}
+              </select>
+            </MetaRow>
+            <MetaRow label="Number" htmlFor="invoice-number">
               <input
                 id="invoice-number"
                 className="input"
                 value={invoice.number}
-                placeholder="INV-0001"
+                placeholder={kind.firstNumber}
                 onChange={(e) => onUpdate({ number: e.target.value })}
               />
             </MetaRow>
@@ -96,7 +129,7 @@ export function InvoiceForm({
           />
           <div className="mt-5">
             <PartyFields
-              label="Bill to"
+              label={words.party}
               idPrefix="client"
               party={invoice.client}
               onChange={patchParty("client")}
@@ -124,15 +157,17 @@ export function InvoiceForm({
               onChange={(e) => onUpdate({ payment_terms: e.target.value })}
             />
           </MetaRow>
-          <MetaRow label="Due date" htmlFor="due-date">
-            <input
-              id="due-date"
-              type="date"
-              className="input"
-              value={invoice.due_date ?? ""}
-              onChange={(e) => onUpdate({ due_date: e.target.value || null })}
-            />
-          </MetaRow>
+          {words.date && (
+            <MetaRow label={isInvoice ? "Due date" : words.date} htmlFor="due-date">
+              <input
+                id="due-date"
+                type="date"
+                className="input"
+                value={invoice.due_date ?? ""}
+                onChange={(e) => onUpdate({ due_date: e.target.value || null })}
+              />
+            </MetaRow>
+          )}
           <MetaRow label="Currency" htmlFor="currency">
             <select
               id="currency"
@@ -147,6 +182,23 @@ export function InvoiceForm({
               ))}
             </select>
           </MetaRow>
+          <MetaRow label="Language" htmlFor="language">
+            <select
+              id="language"
+              className="input"
+              value={invoice.language}
+              onChange={(e) => onUpdate({ language: e.target.value })}
+            >
+              {LANGUAGES.map((l) => (
+                <option key={l.code} value={l.code}>
+                  {l.name}
+                </option>
+              ))}
+            </select>
+          </MetaRow>
+          <p className="text-[12px] leading-snug" style={{ color: "var(--form-label)" }}>
+            Language changes the printed headings. What you type stays as it is.
+          </p>
         </div>
       </div>
 
@@ -209,6 +261,34 @@ export function InvoiceForm({
               onChange={(e) => onUpdate({ terms: e.target.value })}
             />
           </div>
+          {isInvoice && (
+            <div className="mt-4">
+              <label className="input-label" htmlFor="payment-url">
+                Payment link
+              </label>
+              <input
+                id="payment-url"
+                type="url"
+                inputMode="url"
+                className="input"
+                placeholder="https://"
+                maxLength={500}
+                aria-invalid={badLink}
+                aria-describedby="payment-url-help"
+                value={invoice.payment_url}
+                onChange={(e) => onUpdate({ payment_url: e.target.value })}
+              />
+              <p
+                id="payment-url-help"
+                className="mt-1.5 text-[12px]"
+                style={{ color: badLink ? "var(--danger)" : "var(--form-label)" }}
+              >
+                {badLink
+                  ? "Enter a full address starting with https://"
+                  : "From PayPal, Wise, your bank or similar. Adds a Pay online button."}
+              </p>
+            </div>
+          )}
         </div>
 
         <dl className="totals-card min-w-0 px-4 py-4 text-[13.5px]">
@@ -242,18 +322,20 @@ export function InvoiceForm({
             </dd>
           </div>
 
-          <div className="flex items-center justify-between gap-3 py-1.5">
-            <dt style={{ color: "var(--form-label)" }}>Amount paid</dt>
-            <dd className="w-[6.25rem]">
-              <MoneyField
-                label="Amount paid"
-                minor={invoice.amount_paid_minor}
-                currency={currency}
-                onChange={(amount_paid_minor) => onUpdate({ amount_paid_minor })}
-                compact
-              />
-            </dd>
-          </div>
+          {isInvoice && (
+            <div className="flex items-center justify-between gap-3 py-1.5">
+              <dt style={{ color: "var(--form-label)" }}>Amount paid</dt>
+              <dd className="w-[6.25rem]">
+                <MoneyField
+                  label="Amount paid"
+                  minor={invoice.amount_paid_minor}
+                  currency={currency}
+                  onChange={(amount_paid_minor) => onUpdate({ amount_paid_minor })}
+                  compact
+                />
+              </dd>
+            </div>
+          )}
 
           <div
             className="mt-2 flex items-center justify-between pt-3 text-[15px] font-bold"
@@ -265,12 +347,14 @@ export function InvoiceForm({
             </dd>
           </div>
 
-          <div className="flex items-center justify-between pt-2 text-[15px] font-bold">
-            <dt>Balance due</dt>
-            <dd className="grand-total tabular-nums">
-              {currency} {money(totals.balance_due_minor)}
-            </dd>
-          </div>
+          {isInvoice && (
+            <div className="flex items-center justify-between pt-2 text-[15px] font-bold">
+              <dt>Balance due</dt>
+              <dd className="grand-total tabular-nums">
+                {currency} {money(totals.balance_due_minor)}
+              </dd>
+            </div>
+          )}
         </dl>
       </div>
     </div>

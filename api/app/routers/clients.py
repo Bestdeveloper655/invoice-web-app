@@ -10,13 +10,13 @@ from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.auth.deps import CurrentUser, SessionDep
+from app.auth.deps import Account, SessionDep
 from app.models import Client, User
 from app.schemas.saved import ClientIn, ClientOut
 from app.services.plans import require_pro
 
 
-async def _pro_user(user: CurrentUser) -> User:
+async def _pro_user(user: Account) -> User:
     require_pro(user, "Saving clients")
     return user
 

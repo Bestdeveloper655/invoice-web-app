@@ -38,19 +38,15 @@ class UserOut(BaseModel):
     id: uuid.UUID
     email: EmailStr
     name: str
-    # What they are entitled to now, which is not always the stored plan.
-    plan: str = Field(validation_alias="effective_plan")
+    # What they are entitled to now, which is not always the stored plan. For a
+    # team member this, the sender and the logo are the team's.
+    plan: str
     is_admin: bool
     has_password: bool
     logo_data_uri: str | None
     sender: Party
-
-    @field_validator("sender", mode="before")
-    @classmethod
-    def _default_sender(cls, v):
-        return v or Party()
-
-    model_config = {"from_attributes": True}
+    # Set for a team member: whose account they are working in.
+    team_owner: str | None
 
 
 class ForgotPasswordRequest(BaseModel):
