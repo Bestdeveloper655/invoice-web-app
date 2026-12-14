@@ -44,7 +44,15 @@ export function ApiKeySettings({ isPro }: { isPro: boolean }) {
         <Link href="/developers" className="underline underline-offset-2">
           How it works
         </Link>
-        {!isPro && ". The API is part of Pro."}
+        {!isPro && (
+          <>
+            . The API is part of{" "}
+            <Link href="/pricing" className="underline underline-offset-2">
+              Pro
+            </Link>
+            .
+          </>
+        )}
       </p>
 
       {keys.length > 0 && (

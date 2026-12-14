@@ -3,6 +3,7 @@ import { request } from "./api";
 export type AdminStats = {
   users: number;
   pro_users: number;
+  paying_users: number;
   new_users_30d: number;
   invoices: number;
   invoices_30d: number;
@@ -27,6 +28,9 @@ export type AdminUser = {
   plan: "free" | "pro";
   plan_expires_at: string | null;
   is_pro: boolean;
+  /** The subscription's status, if there is or was one. */
+  subscription: string | null;
+  paid_until: string | null;
   is_admin: boolean;
   invoices: number;
   ai_calls: number;

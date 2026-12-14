@@ -23,6 +23,8 @@ class EventCount(BaseModel):
 class AdminStats(BaseModel):
     users: int
     pro_users: int
+    # Of those, how many are paying for it.
+    paying_users: int
     new_users_30d: int
     invoices: int
     invoices_30d: int
@@ -41,6 +43,9 @@ class AdminUser(BaseModel):
     plan: str
     plan_expires_at: datetime | None
     is_pro: bool
+    # The subscription's status, if there is or was one.
+    subscription: str | None
+    paid_until: datetime | None
     is_admin: bool
     invoices: int
     ai_calls: int
@@ -54,6 +59,8 @@ class AdminUserList(BaseModel):
 
 
 class SetPlanRequest(BaseModel):
+    """Pro as a gift. Separate from a subscription, and doesn't affect one."""
+
     plan: Literal["free", "pro"]
     # Null on pro means it does not expire.
     plan_expires_at: datetime | None = None

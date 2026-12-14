@@ -24,6 +24,7 @@ from app.models import (
 from app.models import Invoice as InvoiceRow
 from app.schemas.auth import DeleteAccountRequest
 from app.schemas.saved import ClientOut
+from app.services import billing, paddle
 from app.services import invoices as store
 
 router = APIRouter(prefix="/account", tags=["account"])
@@ -84,6 +85,17 @@ async def export(user: CurrentUser, session: SessionDep):
             }
             for s in schedules
         ],
+        "subscriptions": [
+            {
+                "status": s.status,
+                "interval": s.interval,
+                "started": s.created_at.isoformat(),
+                "paid_until": s.current_period_end.isoformat()
+                if s.current_period_end
+                else None,
+            }
+            for s in await billing.subscriptions_of(session, user)
+        ],
         "api_keys": [
             {"name": k.name, "created_at": k.created_at.isoformat()} for k in api_keys
         ],
@@ -126,8 +138,21 @@ async def delete_account(
             else "Type your email address exactly to confirm.",
         )
 
+    # Before anything is deleted: once the account is gone nothing links the
+    # person to their subscription, and they would go on being charged.
+    for row in await billing.live_subscriptions(session, user):
+        try:
+            await paddle.cancel(row.provider_sub_id, immediately=True)
+        except paddle.PaddleError as exc:
+            raise HTTPException(
+                status.HTTP_502_BAD_GATEWAY,
+                "Your Pro subscription couldn't be cancelled, so nothing has been "
+                "deleted. Try again in an hour.",
+            ) from exc
+
     # The foreign keys cascade to invoices, clients, logos, reset tokens and
-    # emails. AI usage rows stay for cost totals with the user id cleared.
+    # emails. AI usage and subscription rows stay, as records of cost and of
+    # sales, with the user id cleared.
     await session.execute(delete(LoginAttempt).where(LoginAttempt.email == user.email))
     await session.execute(delete(User).where(User.id == user.id))
     clear_session_cookie(response)

@@ -14,7 +14,7 @@ declare global {
 }
 
 /** Count something, under the page's address with any private part removed. */
-export function count(event: "pageview" | "Signup" | "PDF download", url: string): void {
+export function count(event: "pageview" | "Signup" | "PDF download" | "Upgrade", url: string): void {
   if (!ANALYTICS_DOMAIN) return;
   // Plausible's own stand-in, which holds events until its script has loaded.
   window.plausible ??= Object.assign(

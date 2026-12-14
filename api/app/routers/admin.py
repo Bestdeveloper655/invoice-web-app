@@ -12,7 +12,7 @@ from sqlalchemy import func, or_, select
 
 from app.auth.deps import CurrentAdmin, SessionDep, current_admin
 from app.config import settings
-from app.models import AiUsageLog, Event, Invoice, User
+from app.models import AiUsageLog, Event, Invoice, Subscription, User
 from app.schemas.admin import (
     AdminStats,
     AdminUser,
@@ -30,12 +30,20 @@ router = APIRouter(
 )
 
 
+def _cutoff() -> datetime:
+    return datetime.now(UTC) - timedelta(days=settings.plan_grace_days)
+
+
+def _paying():
+    return User.paid_until > _cutoff()
+
+
 def _pro_now():
     """`User.is_pro` as SQL."""
-    grace_start = datetime.now(UTC) - timedelta(days=settings.plan_grace_days)
-    return (User.plan == "pro") & or_(
-        User.plan_expires_at.is_(None), User.plan_expires_at > grace_start
+    granted = (User.plan == "pro") & or_(
+        User.plan_expires_at.is_(None), User.plan_expires_at > _cutoff()
     )
+    return or_(granted, _paying())
 
 
 @router.get("/stats", response_model=AdminStats)
@@ -76,6 +84,7 @@ async def stats(session: SessionDep):
     return AdminStats(
         users=await count(User),
         pro_users=await count(User, _pro_now()),
+        paying_users=await count(User, _paying()),
         new_users_30d=await count(User, User.created_at >= recent),
         invoices=await count(Invoice),
         invoices_30d=await count(Invoice, Invoice.created_at >= recent),
@@ -112,7 +121,18 @@ _AI_COST = (
 )
 
 
-def _to_admin_user(user: User, invoices: int, ai_calls: int, ai_cost) -> AdminUser:
+_SUBSCRIPTION = (
+    select(Subscription.status)
+    .where(Subscription.user_id == User.id)
+    .order_by(Subscription.created_at.desc())
+    .limit(1)
+    .scalar_subquery()
+)
+
+
+def _to_admin_user(
+    user: User, invoices: int, ai_calls: int, ai_cost, subscription: str | None
+) -> AdminUser:
     return AdminUser(
         id=user.id,
         email=user.email,
@@ -121,6 +141,8 @@ def _to_admin_user(user: User, invoices: int, ai_calls: int, ai_cost) -> AdminUs
         plan=user.plan,
         plan_expires_at=user.plan_expires_at,
         is_pro=user.is_pro,
+        subscription=subscription,
+        paid_until=user.paid_until,
         is_admin=user.is_admin,
         invoices=invoices,
         ai_calls=ai_calls,
@@ -147,7 +169,7 @@ async def users(
     )
     total = await session.scalar(select(func.count()).select_from(User).where(*where))
     rows = await session.execute(
-        select(User, _INVOICES, _AI_CALLS, _AI_COST)
+        select(User, _INVOICES, _AI_CALLS, _AI_COST, _SUBSCRIPTION)
         .where(*where)
         .order_by(User.created_at.desc(), User.id)
         .limit(limit)
@@ -169,7 +191,7 @@ async def set_plan(
     logger.info("Admin %s set %s to %s", admin.id, user.id, body.plan)
     row = (
         await session.execute(
-            select(User, _INVOICES, _AI_CALLS, _AI_COST).where(User.id == user_id)
+            select(User, _INVOICES, _AI_CALLS, _AI_COST, _SUBSCRIPTION).where(User.id == user_id)
         )
     ).one()
     return _to_admin_user(*row)

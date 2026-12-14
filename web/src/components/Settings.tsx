@@ -6,6 +6,7 @@ import { useState, type ReactNode } from "react";
 import { ApiKeySettings } from "@/components/ApiKeySettings";
 import { useAuth } from "@/components/AuthProvider";
 import { Notice } from "@/components/Notice";
+import { PlanSettings } from "@/components/PlanSettings";
 import { LogoField, PartyFields } from "@/components/SenderFields";
 import { SignedIn } from "@/components/SignedIn";
 import { TeamSettings } from "@/components/TeamSettings";
@@ -19,6 +20,11 @@ export function Settings() {
       {(user) => (
         <div className="mx-auto max-w-[720px] space-y-5">
           <Details user={user} />
+          {!user.team_owner && (
+            <Section title="Plan">
+              <PlanSettings />
+            </Section>
+          )}
           <Section title="Team">
             <TeamSettings user={user} />
           </Section>
@@ -169,7 +175,8 @@ function DeleteAccount({ user }: { user: User }) {
     <Section title="Delete account">
       <p className="mb-4 text-[13.5px]" style={{ color: "var(--form-label)" }}>
         Deletes your account, invoices and clients straight away. Links you shared stop
-        working, and anyone on your team loses access. This can&apos;t be undone.
+        working, anyone on your team loses access, and a paid plan is cancelled without a
+        refund. This can&apos;t be undone.
       </p>
       {!open ? (
         <button type="button" className="btn btn-ghost" onClick={() => setOpen(true)}>

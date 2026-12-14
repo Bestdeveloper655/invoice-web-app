@@ -36,6 +36,7 @@ export function SiteFooter() {
             <ul className="space-y-2.5 text-[13.5px]">
               <FooterLink href="/?new=1">New invoice</FooterLink>
               <FooterLink href="/history">Invoice history</FooterLink>
+              <FooterLink href="/pricing">Pricing</FooterLink>
               <FooterLink href="/guides">Guides</FooterLink>
               <FooterLink href="/help">Help &amp; FAQ</FooterLink>
               <FooterLink href="/developers">API</FooterLink>

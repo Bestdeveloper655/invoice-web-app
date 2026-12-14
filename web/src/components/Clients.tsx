@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useState } from "react";
 
 import { Notice } from "@/components/Notice";
@@ -19,7 +20,11 @@ export function Clients() {
           <ClientList />
         ) : (
           <p className="panel mx-auto max-w-[560px] p-10 text-center text-[14px] text-text-muted">
-            Saving clients is part of Pro. On a free account you can duplicate a past
+            Saving clients is part of{" "}
+            <Link href="/pricing" className="underline underline-offset-2">
+              Pro
+            </Link>
+            . On a free account you can duplicate a past
             invoice to reuse its details.
           </p>
         )

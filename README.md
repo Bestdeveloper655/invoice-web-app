@@ -27,7 +27,8 @@ Open http://localhost:3000. API docs are at http://localhost:8000/docs.
 
 Python 3.11+ and Node 22.18+. Each service's `.env.example` explains its
 settings. Optional features stay hidden or switched off until they have
-credentials: AI, email, Google sign-in, ads, visitor counts and error tracking.
+credentials: paying for Pro, AI, email, Google sign-in, ads, visitor counts and
+error tracking.
 
 To make yourself an admin, sign up and then run
 `cd api && python -m app.cli make-admin you@example.com`. The dashboard is at
@@ -77,6 +78,11 @@ limits depend on `Account`, which is the owner when a member calls. Use
 `CurrentUser` only for what belongs to the person. See
 `api/app/services/teams.py`.
 
+**Pro comes from two places**: a subscription, or a gift from an admin. They are
+kept apart, so ending one doesn't touch the other. Paddle's copy of a
+subscription is the real one; `api/app/services/billing.py` stores what it last
+told us. It must cope with events that repeat and arrive out of order.
+
 **Plan limits are enforced in the API**, through `api/app/services/plans.py`.
 Use `user.is_pro`, never `user.plan`: a plan can have expired.
 
@@ -95,11 +101,13 @@ Use `user.is_pro`, never `user.plan`: a plan can have expired.
 - Set `TRUSTED_PROXY_HOPS`. `api/.env.example` explains how to count.
 - Set `API_ORIGIN` and `NEXT_PUBLIC_SITE_URL` when building the web app.
 
+- To sell Pro, follow the Paddle steps in `api/.env.example`. Do a whole purchase
+  on Paddle's sandbox before going live: buy, cancel, change your mind, and let a
+  renewal fail. Paddle was chosen over Lemon Squeezy, which stopped taking new
+  sellers and closes on 31 March 2027.
+
 ## Not built yet
 
-- **Paying for Pro.** Everything Pro unlocks works, and an admin can grant it.
-  Checkout, webhooks and the customer portal wait on choosing Paddle or Lemon
-  Squeezy.
 - **Legal review.** `/privacy` and `/terms` are drafts and say so. Set `REVIEWED`
   in `web/src/components/LegalPage.tsx` once they have been checked.
 - **Marking invoices paid by themselves.** A payment link is the user's own, from

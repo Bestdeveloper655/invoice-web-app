@@ -23,6 +23,7 @@ class EventName(StrEnum):
     DOCUMENT_SAVED = "document_saved"
     DOCUMENT_EMAILED = "document_emailed"
     LINK_OPENED = "link_opened"
+    UPGRADED = "upgraded"
 
 
 async def track(name: EventName, user_id: uuid.UUID | None = None) -> None:

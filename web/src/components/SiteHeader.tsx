@@ -9,6 +9,7 @@ import { useTheme } from "@/lib/useTheme";
 
 const NAV = [
   { href: "/history", label: "History" },
+  { href: "/pricing", label: "Pricing" },
   { href: "/guides", label: "Guides" },
   { href: "/help", label: "Help" },
 ];

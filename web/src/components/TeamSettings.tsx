@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useState } from "react";
 
 import { Notice } from "@/components/Notice";
@@ -20,7 +21,11 @@ export function TeamSettings({ user }: { user: User }) {
   if (user.plan !== "pro") {
     return (
       <p className="text-[13.5px]" style={{ color: "var(--form-label)" }}>
-        With Pro you can invite people to work on your invoices with you.
+        With{" "}
+        <Link href="/pricing" className="underline underline-offset-2">
+          Pro
+        </Link>{" "}
+        you can invite people to work on your invoices with you.
       </p>
     );
   }

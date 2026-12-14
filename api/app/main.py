@@ -15,6 +15,7 @@ from app.routers import (
     admin,
     ai,
     auth,
+    billing,
     clients,
     google,
     invoices,
@@ -92,6 +93,7 @@ for module in (
     clients,
     recurring,
     ai,
+    billing,
     admin,
     public_api,
 ):

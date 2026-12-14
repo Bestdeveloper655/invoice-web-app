@@ -28,6 +28,19 @@ export default function TermsPage() {
         invoice that AI helped to write.
       </p>
 
+      <h2>Paying for Pro</h2>
+      <p>
+        Pro is sold by Paddle, which is the seller of record: your contract for the payment
+        is with Paddle, and its name is on your receipt and card statement. Pro renews each
+        month or year until you cancel. You can cancel at any time in{" "}
+        <a href="/settings">Settings</a> and keep Pro until the end of the time you have paid
+        for. If a payment fails, Pro stays on for 3 more days while you update your card.
+      </p>
+      <p>
+        To ask for a refund, use the link in your receipt from Paddle. You may also have
+        rights to a refund under the law where you live.
+      </p>
+
       <h2>Fair use</h2>
       <p>Don&apos;t use this site to:</p>
       <ul>

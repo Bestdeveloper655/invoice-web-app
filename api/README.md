@@ -13,6 +13,8 @@ for setup; interactive docs are at http://localhost:8000/docs.
 | `/auth/*` | Anyone | Sign up, sign in, Google, password reset, profile |
 | `/invoices/*` | Signed in | History, saving, status, duplicate, convert, PDF, email |
 | `/team/*` | Signed in | Invite, join, leave |
+| `/billing/*` | Signed in | Buy, cancel and manage Pro; `/billing/plans` is public |
+| `POST /billing/webhook` | Paddle | Subscription changes, checked by signature |
 | `/account/*` | Signed in | Data export and account deletion |
 | `/ai/*` | Signed in | Text, photo or PDF to invoice; improve a description; draft a reminder |
 | `/clients/*` | Pro | Saved clients |

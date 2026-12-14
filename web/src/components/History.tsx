@@ -195,7 +195,11 @@ function HistoryList() {
       {list.hidden > 0 && (
         <p className="text-center text-[13px] text-text-muted">
           {list.hidden} older {list.hidden === 1 ? "invoice is" : "invoices are"} stored
-          safely. Free accounts can open their latest 3; Pro opens them all.
+          safely. Free accounts can open their latest 3.{" "}
+          <Link href="/pricing" className="underline underline-offset-2">
+            Pro opens them all
+          </Link>
+          .
         </p>
       )}
     </div>

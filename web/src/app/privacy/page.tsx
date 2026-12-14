@@ -34,6 +34,14 @@ export default function PrivacyPage() {
         never see your Google password.
       </p>
 
+      <h2>Payments</h2>
+      <p>
+        If you buy Pro, Paddle takes the payment and handles your card and billing details
+        under its own <a href="https://www.paddle.com/legal/privacy">privacy policy</a>. We
+        never see your card number. Paddle tells us that you have paid, and until when. We
+        keep that record of the sale, without your name or email, if you delete your account.
+      </p>
+
       <h2>Teams</h2>
       <p>
         If you join someone&apos;s team, what you create there belongs to their account and

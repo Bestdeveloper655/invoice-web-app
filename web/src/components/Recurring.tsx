@@ -27,7 +27,11 @@ export function Recurring() {
           <ScheduleList />
         ) : (
           <p className="panel mx-auto max-w-[560px] p-10 text-center text-[14px] text-text-muted">
-            Recurring invoices are part of Pro. On a free account you can duplicate a past
+            Recurring invoices are part of{" "}
+            <Link href="/pricing" className="underline underline-offset-2">
+              Pro
+            </Link>
+            . On a free account you can duplicate a past
             invoice from your history.
           </p>
         )

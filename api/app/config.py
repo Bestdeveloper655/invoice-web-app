@@ -129,6 +129,18 @@ class Settings(BaseSettings):
     google_client_id: str = ""
     google_client_secret: str = ""
 
+    # Paddle, which sells Pro. All six blank means Pro is not for sale; the app
+    # works as normal and an admin can still grant it. Whether this is Paddle's
+    # sandbox or the real thing follows from the key itself.
+    paddle_api_key: str = ""
+    paddle_client_token: str = ""
+    paddle_webhook_secret: str = ""
+    # The product every Pro price belongs to. Entitlement follows the product, so
+    # that changing a price doesn't cut off people still paying the old one.
+    paddle_product_id: str = ""
+    paddle_price_monthly: str = ""
+    paddle_price_yearly: str = ""
+
     # Error tracking. Blank disables it.
     sentry_dsn: str = ""
 
@@ -172,6 +184,38 @@ class Settings(BaseSettings):
                 "APP_BASE_URL is https. See api/.env.example."
             )
         return self
+
+    @model_validator(mode="after")
+    def _paddle_is_all_or_nothing(self):
+        """A half-configured checkout would take money and not deliver, or
+        deliver without taking money, so refuse to start on one."""
+        values = {
+            "PADDLE_API_KEY": self.paddle_api_key,
+            "PADDLE_CLIENT_TOKEN": self.paddle_client_token,
+            "PADDLE_WEBHOOK_SECRET": self.paddle_webhook_secret,
+            "PADDLE_PRODUCT_ID": self.paddle_product_id,
+            "PADDLE_PRICE_MONTHLY": self.paddle_price_monthly,
+            "PADDLE_PRICE_YEARLY": self.paddle_price_yearly,
+        }
+        missing = [name for name, value in values.items() if not value]
+        if missing and len(missing) < len(values):
+            raise ValueError(f"Paddle is only partly set up. Missing: {', '.join(missing)}")
+        if self.billing_configured and self.paddle_sandbox != (
+            self.paddle_client_token.startswith("test_")
+        ):
+            raise ValueError(
+                "PADDLE_API_KEY and PADDLE_CLIENT_TOKEN are from different places: "
+                "one is Paddle's sandbox and the other is live."
+            )
+        return self
+
+    @property
+    def billing_configured(self) -> bool:
+        return bool(self.paddle_api_key)
+
+    @property
+    def paddle_sandbox(self) -> bool:
+        return not self.paddle_api_key.startswith("pdl_live_")
 
     @property
     def is_public(self) -> bool:

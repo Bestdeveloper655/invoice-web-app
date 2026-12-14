@@ -69,11 +69,17 @@ class User(Base):
         DateTime(timezone=True), default=None
     )
 
-    # What was bought. What the user is entitled to right now also depends on
-    # the expiry date, so gate on `is_pro`, never on this column.
+    # Pro given by an admin. Kept apart from Pro that is paid for, so that a
+    # cancelled subscription can't take away a gift, nor a gift hide a lapsed
+    # payment. Gate on `is_pro`, never on these columns.
     plan: Mapped[str] = mapped_column(String(20), default="free")
     # Null on a pro plan means it does not expire.
     plan_expires_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), default=None
+    )
+    # Pro paid for, and until when. Worked out from `subscriptions` whenever one
+    # changes; see services/billing.py.
+    paid_until: Mapped[datetime | None] = mapped_column(
         DateTime(timezone=True), default=None
     )
     is_admin: Mapped[bool] = mapped_column(Boolean, default=False)
@@ -102,12 +108,13 @@ class User(Base):
 
     @property
     def is_pro(self) -> bool:
-        if self.plan != "pro":
-            return False
-        if self.plan_expires_at is None:
+        if self.plan == "pro" and self.plan_expires_at is None:
             return True
-        grace = timedelta(days=settings.plan_grace_days)
-        return datetime.now(UTC) < self.plan_expires_at + grace
+        ends = [self.paid_until]
+        if self.plan == "pro":
+            ends.append(self.plan_expires_at)
+        cutoff = datetime.now(UTC) - timedelta(days=settings.plan_grace_days)
+        return any(end is not None and end > cutoff for end in ends)
 
     @property
     def has_password(self) -> bool:
@@ -123,6 +130,47 @@ class User(Base):
     invoices: Mapped[list[Invoice]] = relationship(
         back_populates="user", cascade="all, delete-orphan"
     )
+
+
+class Subscription(Base):
+    """A paid subscription, as last reported by the payment provider.
+
+    The provider's copy is the real one. This is what we were last told, kept so
+    that a page load doesn't depend on a call to them. The row outlives the
+    account: it is a record of a sale.
+    """
+
+    __tablename__ = "subscriptions"
+
+    id: Mapped[uuid.UUID] = _pk()
+    user_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("users.id", ondelete="SET NULL"), default=None, index=True
+    )
+    provider: Mapped[str] = mapped_column(String(20), default="paddle")
+    provider_sub_id: Mapped[str] = mapped_column(String(64), unique=True)
+    provider_customer_id: Mapped[str] = mapped_column(String(64), index=True)
+
+    # active | trialing | past_due | paused | canceled
+    status: Mapped[str] = mapped_column(String(20))
+    # month | year
+    interval: Mapped[str] = mapped_column(String(10), default="")
+    current_period_end: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), default=None
+    )
+    # Set once the customer has cancelled but has paid time left.
+    ends_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), default=None
+    )
+    # When renewal first failed. The grace period runs from here.
+    past_due_since: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), default=None
+    )
+
+    # When the provider says this state came about. Events can arrive late and
+    # out of order, and an older one must not overwrite a newer.
+    occurred_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    raw_payload: Mapped[dict] = mapped_column(JSONB, default=dict)
+    created_at: Mapped[datetime] = _created_at()
 
 
 class PasswordResetToken(Base):

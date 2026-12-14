@@ -85,6 +85,8 @@ export function useInvoice(user: User | null, authLoading: boolean) {
   const [started, setStarted] = useState(0);
   /** The last version written to this browser, and whether that worked. */
   const [stored, setStored] = useState<{ doc: Doc; ok: boolean } | null>(null);
+  /** An edit that hasn't been written to this browser yet. */
+  const pending = useRef<Doc | null>(null);
   const localState: LocalState =
     doc && stored?.doc !== doc ? "saving" : stored?.ok ? "saved" : "idle";
 
@@ -125,12 +127,28 @@ export function useInvoice(user: User | null, authLoading: boolean) {
 
   useEffect(() => {
     if (!doc) return;
-    const timer = setTimeout(
-      () => setStored({ doc, ok: store(doc) }),
-      SAVE_DEBOUNCE_MS,
-    );
+    pending.current = doc;
+    const timer = setTimeout(() => {
+      pending.current = null;
+      setStored({ doc, ok: store(doc) });
+    }, SAVE_DEBOUNCE_MS);
     return () => clearTimeout(timer);
   }, [doc]);
+
+  // Leaving before that timer fires, by a link or a refresh, must not cost the
+  // last thing typed. Only an edit still waiting is written: writing every time
+  // would put back an old draft over a newer one from another tab.
+  useEffect(() => {
+    const flush = () => {
+      if (pending.current) store(pending.current);
+      pending.current = null;
+    };
+    window.addEventListener("pagehide", flush);
+    return () => {
+      window.removeEventListener("pagehide", flush);
+      flush();
+    };
+  }, []);
 
   const patch = useCallback((change: (doc: Doc) => Partial<Doc>) => {
     setDoc((d) => (d ? { ...d, ...change(d), dirty: true } : d));
@@ -386,7 +404,12 @@ function mergeParty(base: Party, extracted: Party): Party {
   };
 }
 
+/** Set once the draft has been cleared, so that leaving the page straight
+ *  afterwards doesn't write it back. The page load that follows resets it. */
+let cleared = false;
+
 function store(doc: Doc): boolean {
+  if (cleared) return false;
   try {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(doc));
     localStorage.removeItem(OLD_STORAGE_KEY);
@@ -397,8 +420,14 @@ function store(doc: Doc): boolean {
   }
 }
 
-/** Forget the local draft. For signing out. */
+/**
+ * Forget the local draft, for signing out and the like.
+ *
+ * Nothing more is stored until the page is loaded again, so follow this with a
+ * full page load.
+ */
 export function clearLocalDraft(): void {
+  cleared = true;
   try {
     localStorage.removeItem(STORAGE_KEY);
     localStorage.removeItem(OLD_STORAGE_KEY);

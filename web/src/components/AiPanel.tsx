@@ -196,7 +196,12 @@ export function AiPanel({ status, onRemaining, onRefresh, onExtracted }: Props) 
         <p className="mt-3 text-[13px]" style={{ color: "var(--danger)" }}>
           {status?.quota_period === "month"
             ? `You've used all ${status.quota} AI uses this month. The limit resets on the 1st.`
-            : `You've used all ${status?.quota} free AI uses. You can still fill in the invoice yourself.`}
+            : `You've used all ${status?.quota} free AI uses. You can still fill in the invoice yourself.`}{" "}
+          {status?.quota_period === "lifetime" && (
+            <Link href="/pricing" className="font-semibold underline underline-offset-2">
+              Get more with Pro
+            </Link>
+          )}
         </p>
       )}
 

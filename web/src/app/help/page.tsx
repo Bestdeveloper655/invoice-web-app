@@ -46,6 +46,10 @@ const FAQ = [
     a: "Describe the job in plain words, or upload a photo or PDF, and it fills in the invoice for you to check. It can also tidy up a line's description and draft a payment reminder. Free accounts get 3 uses. Always check the figures before you send an invoice.",
   },
   {
+    q: "How do I cancel Pro?",
+    a: "Open Settings and choose Cancel Pro under Plan. You keep Pro until the end of the time you've paid for, and you aren't charged again. Your invoices stay on your account.",
+  },
+  {
     q: "How are invoice numbers chosen?",
     a: "With an account, each new invoice follows on from the last number you used. Type your own format once, such as 2026/001, and it carries on from there.",
   },

@@ -28,6 +28,15 @@ const EVENTS: Record<string, string> = {
   document_saved: "Documents saved",
   document_emailed: "Documents emailed",
   link_opened: "Shared links opened",
+  upgraded: "Upgrades to Pro",
+};
+
+const SUBSCRIPTIONS: Record<string, string> = {
+  active: "Paying",
+  trialing: "On trial",
+  past_due: "Payment failed",
+  paused: "Paused",
+  canceled: "Cancelled",
 };
 
 /** Single AI calls cost a fraction of a cent, so small sums keep more digits. */
@@ -94,7 +103,7 @@ function Stats() {
         <Tile
           label="On Pro"
           value={count(stats.pro_users)}
-          note={`${stats.users ? Math.round((stats.pro_users / stats.users) * 100) : 0}% of users`}
+          note={`${count(stats.paying_users)} of them paying`}
         />
         <Tile
           label="Saved invoices"
@@ -206,7 +215,7 @@ function Users() {
       )}
 
       <div className="overflow-x-auto">
-        <table className="w-full min-w-[760px] text-left text-[13.5px]">
+        <table className="w-full min-w-[900px] text-left text-[13.5px]">
           <thead className="text-[12.5px] text-text-muted">
             <tr>
               <th className="pb-2 font-medium">User</th>
@@ -214,7 +223,8 @@ function Users() {
               <th className="pb-2 text-right font-medium">Invoices</th>
               <th className="pb-2 text-right font-medium">AI uses</th>
               <th className="pb-2 pr-6 text-right font-medium">AI cost</th>
-              <th className="pb-2 font-medium">Plan</th>
+              <th className="pb-2 pr-6 font-medium">Subscription</th>
+              <th className="pb-2 font-medium">Plan you give them</th>
             </tr>
           </thead>
           <tbody className="tabular-nums">
@@ -232,6 +242,12 @@ function Users() {
                 <td className="py-3 text-right">{user.invoices}</td>
                 <td className="py-3 text-right">{user.ai_calls}</td>
                 <td className="py-3 pr-6 text-right">{usd(user.ai_cost_usd)}</td>
+                <td className="py-3 pr-6">
+                  {user.subscription ? SUBSCRIPTIONS[user.subscription] : "None"}
+                  {user.paid_until && (
+                    <div className="text-text-muted">to {user.paid_until.slice(0, 10)}</div>
+                  )}
+                </td>
                 <td className="py-2">
                   <PlanEditor
                     key={`${user.plan}${user.plan_expires_at}`}
@@ -279,7 +295,10 @@ function Users() {
   );
 }
 
-/** Plan and optional end date, saved together so neither applies by accident. */
+/**
+ * Pro as a gift, with an optional end date. Saved together so neither applies by
+ * accident. It is separate from a subscription: this can't cancel one.
+ */
 function PlanEditor({
   user,
   onChange,
