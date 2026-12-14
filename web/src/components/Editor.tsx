@@ -2,7 +2,15 @@
 
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import {
+  Suspense,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
 
 import { AdSlot } from "@/components/AdSlot";
 import { AiPanel } from "@/components/AiPanel";
@@ -30,7 +38,7 @@ type Message = { tone: "error" | "info"; body: ReactNode };
 
 export function Editor() {
   const router = useRouter();
-  const params = useSearchParams();
+  const [query, setQuery] = useState("");
   const { user, loading: authLoading, isPro } = useAuth();
   const editor = useInvoice(user, authLoading);
   const { doc, open, reset } = editor;
@@ -103,8 +111,8 @@ export function Editor() {
   // start a new one, or (after signing up) keep the one already here. Each is
   // acted on once and then cleared, so a refresh doesn't repeat it.
   const handled = useRef<string | null>(null);
-  const query = params.toString();
   const act = async () => {
+    const params = new URLSearchParams(query);
     const id = params.get("invoice");
     router.replace("/", { scroll: false });
 
@@ -158,6 +166,9 @@ export function Editor() {
 
   return (
     <>
+      <Suspense>
+        <AddressReader onChange={setQuery} />
+      </Suspense>
       <Aurora />
 
       <div className="page min-h-screen">
@@ -311,6 +322,19 @@ export function Editor() {
       </div>
     </>
   );
+}
+
+/**
+ * Reports what follows the ? in the address.
+ *
+ * On its own because reading it makes everything up to the nearest Suspense
+ * wait for the browser. Around the whole editor, that sent the home page out
+ * blank: slow to appear, and empty to a search engine.
+ */
+function AddressReader({ onChange }: { onChange: (query: string) => void }) {
+  const query = useSearchParams().toString();
+  useEffect(() => onChange(query), [query, onChange]);
+  return null;
 }
 
 function SignUpPrompt() {
