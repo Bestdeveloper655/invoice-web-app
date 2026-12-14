@@ -2,11 +2,19 @@ import { request } from "./api";
 
 export type Interval = "month" | "year";
 
+export type Provider = "stripe" | "paddle";
+
 export type Plans = {
+  /** Who takes the payment. Null when Pro isn't for sale. */
+  provider: Provider | null;
   /** Null when Pro isn't for sale. */
   prices: Record<
     Interval,
-    { amount_minor: number; currency: string; tax_included: boolean }
+    {
+      amount_minor: number;
+      currency: string;
+      tax: "none" | "included" | "may_be_added";
+    }
   > | null;
   limits: {
     free_history: number;
@@ -92,14 +100,19 @@ function loadPaddle(setup: Setup): Promise<Paddle> {
   return ready;
 }
 
-/** Open the checkout for a purchase. `onPaid` runs once payment goes through. */
+/**
+ * Start paying.
+ *
+ * Stripe has its own page, which comes back to /pricing?paid=1 afterwards.
+ * Paddle opens over this one, and `onPaid` runs once payment goes through.
+ */
 export async function openCheckout(interval: Interval, onPaid: () => void): Promise<void> {
-  const checkout = await request<Setup & { transaction_id: string }>(
-    "/billing/checkout",
-    "POST",
-    { interval },
-  );
-  await openTransaction(checkout.transaction_id, checkout, onPaid);
+  const { url, paddle } = await request<{
+    url: string | null;
+    paddle: (Setup & { transaction_id: string }) | null;
+  }>("/billing/checkout", "POST", { interval });
+  if (paddle) await openTransaction(paddle.transaction_id, paddle, onPaid);
+  else if (url) window.location.assign(url);
 }
 
 /** Open a purchase that already exists, such as one from Paddle's emails. */

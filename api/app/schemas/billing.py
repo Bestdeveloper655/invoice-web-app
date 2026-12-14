@@ -7,8 +7,7 @@ from pydantic import BaseModel
 class PlanPrice(BaseModel):
     amount_minor: int
     currency: str
-    # False when tax is added on top at checkout, or may be.
-    tax_included: bool
+    tax: Literal["none", "included", "may_be_added"]
 
 
 class PlanLimits(BaseModel):
@@ -23,6 +22,7 @@ class PlanLimits(BaseModel):
 class Plans(BaseModel):
     """For the pricing page. `prices` is null when Pro isn't for sale."""
 
+    provider: Literal["stripe", "paddle"] | None
     prices: dict[Literal["month", "year"], PlanPrice] | None
     limits: PlanLimits
 
@@ -31,12 +31,20 @@ class CheckoutRequest(BaseModel):
     interval: Literal["month", "year"]
 
 
-class Checkout(BaseModel):
-    """What the browser needs to open Paddle's checkout."""
+class PaddleCheckout(BaseModel):
+    """What the browser needs to open Paddle's checkout over the page."""
 
     transaction_id: str
     client_token: str
     sandbox: bool
+
+
+class Checkout(BaseModel):
+    """How to pay. One or the other, depending on the provider."""
+
+    # Stripe: go to this address.
+    url: str | None = None
+    paddle: PaddleCheckout | None = None
 
 
 class CheckoutSetup(BaseModel):

@@ -36,10 +36,13 @@ export default function PrivacyPage() {
 
       <h2>Payments</h2>
       <p>
-        If you buy Pro, Paddle takes the payment and handles your card and billing details
-        under its own <a href="https://www.paddle.com/legal/privacy">privacy policy</a>. We
-        never see your card number. Paddle tells us that you have paid, and until when. We
-        keep that record of the sale, without your name or email, if you delete your account.
+        If you buy Pro, Stripe or Paddle takes the payment, whichever is named at checkout,
+        and handles your card and billing details under its own privacy policy (
+        <a href="https://stripe.com/privacy">Stripe</a>,{" "}
+        <a href="https://www.paddle.com/legal/privacy">Paddle</a>). We give it your email
+        address and never see your card number. It tells us that you have paid, and until
+        when. If you delete your account we keep that record of the sale, without your name
+        or email.
       </p>
 
       <h2>Teams</h2>

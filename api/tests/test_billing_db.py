@@ -1,4 +1,7 @@
-"""Buying, keeping and losing Pro, against a real database. Paddle is replaced."""
+"""Buying, keeping and losing Pro, against a real database, through Paddle.
+
+Paddle itself is replaced. The rules are the same for Stripe, whose own differences
+are in test_stripe_db.py."""
 
 from __future__ import annotations
 
@@ -19,6 +22,7 @@ from app.config import Settings, settings
 from app.models import Event, Subscription, User
 from app.routers import billing as routes
 from app.services import paddle
+from app.services.payments import PaymentError
 from tests.conftest import set_user
 
 NOW = datetime.now(UTC).replace(microsecond=0)
@@ -59,6 +63,8 @@ def shop(monkeypatch):
                 )
             )
             entity = {**row.raw_payload, "updated_at": (NOW + MONTH).isoformat()}
+        if method == "GET":
+            return entity
         if body == {"effective_from": "immediately"}:
             return {**entity, "status": "canceled", "current_billing_period": None}
         if body == {"effective_from": "next_billing_period"}:
@@ -97,7 +103,7 @@ async def send(client, entity, *, at=NOW, kind="subscription.updated", secret=No
     key = (secret or settings.paddle_webhook_secret).encode()
     h1 = hmac.new(key, ts.encode() + b":" + body, hashlib.sha256).hexdigest()
     return await client.post(
-        "/billing/webhook",
+        "/billing/webhook/paddle",
         content=body,
         headers={"Paddle-Signature": f"ts={ts};h1={h1}"},
     )
@@ -123,9 +129,12 @@ class TestBuying:
         me = await sign_up()
         reply = await me.post("/billing/checkout", json={"interval": "year"})
         assert reply.json() == {
-            "transaction_id": "txn_1",
-            "client_token": "test_x",
-            "sandbox": True,
+            "url": None,
+            "paddle": {
+                "transaction_id": "txn_1",
+                "client_token": "test_x",
+                "sandbox": True,
+            },
         }
         assert shop[-1] == (
             "POST",
@@ -156,7 +165,7 @@ class TestBuying:
         assert got["prices"]["month"] == {
             "amount_minor": 700,
             "currency": "USD",
-            "tax_included": False,
+            "tax": "may_be_added",
         }
         assert got["prices"]["year"]["amount_minor"] == 6000
         assert got["limits"]["free_history"] == 3
@@ -169,7 +178,10 @@ class TestBuying:
         assert (
             await me.post("/billing/checkout", json={"interval": "month"})
         ).status_code == 503
-        assert (await me.post("/billing/webhook", content=b"{}")).status_code == 503
+        for name in ("stripe", "paddle"):
+            reply = await me.post(f"/billing/webhook/{name}", content=b"{}")
+            assert reply.status_code == 503
+        assert (await me.post("/billing/webhook/other", content=b"{}")).status_code == 422
 
 
 class TestWebhooks:
@@ -177,7 +189,7 @@ class TestWebhooks:
         me = await sign_up()
         entity = subscription(await my_id(me))
         assert (await send(client_for(), entity, secret="guess")).status_code == 400
-        unsigned = await client_for().post("/billing/webhook", json={"data": entity})
+        unsigned = await client_for().post("/billing/webhook/paddle", json={"data": entity})
         assert unsigned.status_code == 400
         assert await plan(me) == "free"
 
@@ -312,7 +324,7 @@ class TestManaging:
         await send(client_for(), subscription(await my_id(me)))
 
         async def refuse(*args, **kwargs):
-            raise paddle.PaddleError("no", code="subscription_locked_renewal")
+            raise PaymentError("no", code="subscription_locked_renewal")
 
         monkeypatch.setattr(paddle, "_call", refuse)
         reply = await me.post("/billing/cancel")
@@ -417,8 +429,8 @@ class TestSettings:
     }
 
     def test_all_or_nothing(self):
-        assert not Settings(_env_file=None).billing_configured
-        assert Settings(_env_file=None, **self.complete).billing_configured
+        assert Settings(_env_file=None).selling_with is None
+        assert Settings(_env_file=None, **self.complete).selling_with == "paddle"
         with pytest.raises(ValidationError, match="PADDLE_WEBHOOK_SECRET"):
             Settings(_env_file=None, **{**self.complete, "paddle_webhook_secret": ""})
 
@@ -426,3 +438,22 @@ class TestSettings:
         assert not Settings(_env_file=None, **self.complete).paddle_sandbox
         with pytest.raises(ValidationError, match="sandbox"):
             Settings(_env_file=None, **{**self.complete, "paddle_client_token": "test_x"})
+
+    def test_a_stripe_key_alone_is_not_for_sale(self):
+        """Enough to run the setup command, not enough to hear about payments."""
+        only_key = Settings(_env_file=None, stripe_secret_key="sk_test_x")
+        assert only_key.selling_with is None
+
+    def test_with_both_you_have_to_choose(self):
+        both = {
+            **self.complete,
+            "stripe_secret_key": "sk_test_x",
+            "stripe_webhook_secret": "whsec_x",
+        }
+        with pytest.raises(ValidationError, match="BILLING_PROVIDER"):
+            Settings(_env_file=None, **both)
+        chosen = Settings(_env_file=None, billing_provider="stripe", **both)
+        assert chosen.selling_with == "stripe"
+        assert chosen.paddle_configured
+        with pytest.raises(ValidationError, match="isn't set up"):
+            Settings(_env_file=None, billing_provider="stripe", **self.complete)

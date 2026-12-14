@@ -37,6 +37,9 @@ const SUBSCRIPTIONS: Record<string, string> = {
   past_due: "Payment failed",
   paused: "Paused",
   canceled: "Cancelled",
+  unpaid: "Unpaid",
+  incomplete: "Not finished",
+  incomplete_expired: "Not finished",
 };
 
 /** Single AI calls cost a fraction of a cent, so small sums keep more digits. */

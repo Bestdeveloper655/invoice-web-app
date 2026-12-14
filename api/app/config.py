@@ -1,3 +1,4 @@
+from typing import Literal
 from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 
 from pydantic import field_validator, model_validator
@@ -129,9 +130,25 @@ class Settings(BaseSettings):
     google_client_id: str = ""
     google_client_secret: str = ""
 
-    # Paddle, which sells Pro. All six blank means Pro is not for sale; the app
-    # works as normal and an admin can still grant it. Whether this is Paddle's
-    # sandbox or the real thing follows from the key itself.
+    # Who sells Pro: "stripe" or "paddle". Blank follows whichever is set up, and
+    # with neither Pro is not for sale: the app works as normal and an admin can
+    # still grant it. This only decides where new customers go. Existing ones stay
+    # with whoever they signed up through, so keep that provider's keys in place.
+    billing_provider: str = ""
+
+    # Stripe. Run `python -m app.cli setup-stripe` to make the product and prices.
+    stripe_secret_key: str = ""
+    stripe_webhook_secret: str = ""
+    # Who deals with sales tax. "managed" makes Stripe the seller, which registers
+    # and pays it for you, for a further fee; Stripe has to approve the account.
+    # "automatic" has Stripe work it out where you have registered, and you pay it
+    # over. "none" adds no tax. Managed is the default because we sell worldwide,
+    # and because an account without approval then can't sell at all, rather than
+    # selling with nobody looking after the tax.
+    stripe_tax: Literal["none", "automatic", "managed"] = "managed"
+
+    # Paddle. All six or none. Whether this is Paddle's sandbox or the real thing
+    # follows from the key itself.
     paddle_api_key: str = ""
     paddle_client_token: str = ""
     paddle_webhook_secret: str = ""
@@ -200,7 +217,7 @@ class Settings(BaseSettings):
         missing = [name for name, value in values.items() if not value]
         if missing and len(missing) < len(values):
             raise ValueError(f"Paddle is only partly set up. Missing: {', '.join(missing)}")
-        if self.billing_configured and self.paddle_sandbox != (
+        if self.paddle_configured and self.paddle_sandbox != (
             self.paddle_client_token.startswith("test_")
         ):
             raise ValueError(
@@ -209,9 +226,38 @@ class Settings(BaseSettings):
             )
         return self
 
+    @model_validator(mode="after")
+    def _provider_is_usable(self):
+        ready = {"stripe": self.stripe_configured, "paddle": self.paddle_configured}
+        if self.billing_provider and not ready.get(self.billing_provider):
+            raise ValueError(
+                f"BILLING_PROVIDER is {self.billing_provider!r}, which isn't set up. "
+                "Use 'stripe' or 'paddle', and fill in its settings."
+            )
+        if not self.billing_provider and all(ready.values()):
+            raise ValueError(
+                "Stripe and Paddle are both set up. Set BILLING_PROVIDER to the one "
+                "new customers should use."
+            )
+        return self
+
     @property
-    def billing_configured(self) -> bool:
+    def stripe_configured(self) -> bool:
+        # Without the webhook secret we would take money and never hear about it.
+        return bool(self.stripe_secret_key and self.stripe_webhook_secret)
+
+    @property
+    def paddle_configured(self) -> bool:
         return bool(self.paddle_api_key)
+
+    @property
+    def selling_with(self) -> str | None:
+        """Who new customers pay through, or None if Pro isn't for sale."""
+        if self.billing_provider:
+            return self.billing_provider
+        if self.stripe_configured:
+            return "stripe"
+        return "paddle" if self.paddle_configured else None
 
     @property
     def paddle_sandbox(self) -> bool:
