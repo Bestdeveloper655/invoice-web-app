@@ -24,4 +24,6 @@ EXPOSE 8000
 
 # uvicorn has its own handling of X-Forwarded-For, which would replace the client
 # address before the app sees it. TRUSTED_PROXY_HOPS is the one place to set this.
-CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000", "--no-proxy-headers"]
+# "::" listens on IPv6 as well as IPv4. Railway's private network, which the web
+# app uses to reach this API, is IPv6.
+CMD ["uvicorn", "app.main:app", "--host", "::", "--port", "8000", "--no-proxy-headers"]
