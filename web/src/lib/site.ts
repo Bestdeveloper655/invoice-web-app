@@ -1,4 +1,4 @@
-export const SITE_NAME = "AI Invoice Generator";
+export const SITE_NAME = "InvoiceKite";
 
 /** The public address, for links that have to be absolute. */
 export const SITE_URL = (

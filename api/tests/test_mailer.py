@@ -84,7 +84,7 @@ class TestResendPayload:
 
         body = json.loads(request.content)
         assert body["to"] == ["user@example.com"]
-        assert body["from"] == '"AI Invoice Generator" <no-reply@example.com>'
+        assert body["from"] == '"InvoiceKite" <no-reply@example.com>'
         assert "attachments" not in body and "reply_to" not in body
 
     async def test_both_parts_carry_the_link(self, mail_settings, captured):

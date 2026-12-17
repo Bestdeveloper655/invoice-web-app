@@ -1,4 +1,4 @@
-# Invoice Generator
+# InvoiceKite
 
 Create and download PDF invoices, quotes, credit notes and purchase orders with
 no signup. An account adds saved documents, share links, email and AI. Built to the spec in

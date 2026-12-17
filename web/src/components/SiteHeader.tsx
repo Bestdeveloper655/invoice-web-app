@@ -192,7 +192,7 @@ export function Logo({ compact = false }: { compact?: boolean }) {
   return (
     <Link
       href="/"
-      aria-label="AI Invoice Generator home"
+      aria-label="InvoiceKite home"
       className="flex shrink-0 items-center gap-3"
     >
       {/* Shadow comes from the theme's own button shadow rather than a fixed
@@ -202,11 +202,11 @@ export function Logo({ compact = false }: { compact?: boolean }) {
         className="grid h-[34px] w-[34px] place-items-center rounded-[9px] text-[12px] font-extrabold text-white"
         style={{ background: "var(--btn-grad)", boxShadow: "var(--btn-shadow)" }}
       >
-        AI
+        IK
       </span>
       {!compact && (
         <span className="hidden text-[17px] font-bold tracking-[-0.01em] min-[420px]:inline">
-          Invoice Generator
+          InvoiceKite
         </span>
       )}
     </Link>

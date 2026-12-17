@@ -171,7 +171,7 @@ export function InvoiceDocument({
 
         {branded && (
           <div className="made-with" dir="ltr">
-            Made with AI Invoice Generator
+            Made with InvoiceKite
           </div>
         )}
       </article>
