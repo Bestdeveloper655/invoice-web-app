@@ -94,7 +94,7 @@ class Settings(BaseSettings):
     # A taster for free accounts, counted over the life of the account. Pro gets
     # a monthly cap high enough to never notice and low enough to stop abuse.
     ai_free_lifetime_quota: int = 3
-    ai_pro_monthly_quota: int = 200
+    ai_pro_monthly_quota: int = 100
     ai_max_per_minute: int = 5
     ai_max_text_chars: int = 2_000
     # Uploads are read fully into memory and base64'd for the API, so this caps
@@ -180,7 +180,7 @@ class Settings(BaseSettings):
     # On a domain verified in Resend. Any other is refused with a 403, however
     # valid the key is.
     default_from_email: str = ""
-    default_from_name: str = "AI Invoice Generator"
+    default_from_name: str = "InvoiceKite"
     mail_timeout_seconds: float = 10.0
 
     @field_validator("database_url")

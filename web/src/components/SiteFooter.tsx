@@ -47,7 +47,7 @@ export function SiteFooter() {
         </div>
 
         <div className="mt-9 flex flex-wrap items-center gap-x-5 gap-y-2 border-t border-border pt-6 text-[12.5px] text-text-faint">
-          <span>© {year} AI Invoice Generator. All rights reserved.</span>
+          <span>© {year} InvoiceKite. All rights reserved.</span>
           <span className="ml-auto flex flex-wrap gap-x-5 gap-y-2">
             <FooterMinorLink href="/privacy">Privacy</FooterMinorLink>
             <FooterMinorLink href="/terms">Terms</FooterMinorLink>

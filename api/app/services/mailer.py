@@ -58,7 +58,7 @@ async def send_password_reset(*, to: str, name: str, token: str) -> None:
     try:
         await _deliver(
             to=to,
-            subject="Reset your Invoice Generator password",
+            subject="Reset your InvoiceKite password",
             text=_reset_text(name=name, url=url),
             html=_reset_html(name=name, url=url),
         )
@@ -247,7 +247,7 @@ def _reset_text(*, name: str, url: str) -> str:
     greeting = f"Hi {name}," if name else "Hi,"
     return (
         f"{greeting}\n\n"
-        "Someone asked to reset the password on your Invoice Generator "
+        "Someone asked to reset the password on your InvoiceKite "
         "account. Open this link to choose a new one:\n\n"
         f"    {url}\n\n"
         f"The link works once and expires in {settings.reset_token_ttl_minutes} "
@@ -263,7 +263,7 @@ def _reset_html(*, name: str, url: str) -> str:
 <div style="font-family:-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;
             font-size:15px;line-height:1.6;color:#1a1a1a;max-width:520px">
   <p>{greeting}</p>
-  <p>Someone asked to reset the password on your Invoice Generator account.
+  <p>Someone asked to reset the password on your InvoiceKite account.
      Choose a new one here:</p>
   <p style="margin:28px 0">
     <a href="{safe_url}"
