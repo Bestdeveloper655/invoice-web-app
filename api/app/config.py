@@ -95,6 +95,9 @@ class Settings(BaseSettings):
     # a monthly cap high enough to never notice and low enough to stop abuse.
     ai_free_lifetime_quota: int = 3
     ai_pro_monthly_quota: int = 100
+    # Free accounts' monthly allowance for "Improve" and reminder drafts, kept
+    # apart from their few lifetime invoice readings.
+    ai_free_assist_monthly_quota: int = 20
     ai_max_per_minute: int = 5
     ai_max_text_chars: int = 2_000
     # Uploads are read fully into memory and base64'd for the API, so this caps
@@ -114,6 +117,9 @@ class Settings(BaseSettings):
     # wakes a sleeping Neon database, which is why it isn't every minute. 0 turns
     # it off, for running `python -m app.cli run-recurring` from cron instead.
     recurring_poll_minutes: int = 60
+    # How often to delete old sign-in attempts, rate-limit records, used reset
+    # links and old invites. 0 turns it off, for `python -m app.cli purge` instead.
+    cleanup_every_hours: int = 24
     # How long Pro keeps working after it expires, so a failed card payment does
     # not lock someone out the same day.
     plan_grace_days: int = 3

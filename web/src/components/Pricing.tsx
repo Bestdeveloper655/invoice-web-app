@@ -111,7 +111,13 @@ export function Pricing() {
     ["PDF downloads", "Unlimited", "Unlimited", "Unlimited"],
     ["Quotes, credit notes, purchase orders", "Yes", "Yes", "Yes"],
     ["Saved documents", "None", `Latest ${limits.free_history}`, "Unlimited"],
-    ["AI uses", "None", `${limits.free_ai} in total`, `${limits.pro_ai} a month`],
+    [
+      "AI invoice readings (text, voice, photo, PDF)",
+      "None",
+      `${limits.free_ai} in total`,
+      `${limits.pro_ai} a month, shared`,
+    ],
+    ["AI Improve and reminders", "None", `${limits.free_assist} a month`, "Included above"],
     [
       "Emails to clients",
       "None",

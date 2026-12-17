@@ -22,6 +22,9 @@ export type AiStatus = {
   quota_remaining: number;
   /** Free uses are for the life of the account. Pro's come back monthly. */
   quota_period: "lifetime" | "month";
+  /** "Improve" and reminder drafts. The same allowance on Pro; Free has its own. */
+  assist_quota: number;
+  assist_remaining: number;
   max_upload_mb: number;
   max_text_chars: number;
 };

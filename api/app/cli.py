@@ -22,23 +22,18 @@ from __future__ import annotations
 import argparse
 import asyncio
 import sys
-from datetime import UTC, datetime, timedelta
 from decimal import Decimal, InvalidOperation
 
 from playwright.async_api import async_playwright
-from sqlalchemy import delete, select
+from sqlalchemy import select
 
 from app.config import settings
 from app.db import dispose_engine, session_factory
 from app.models import (
-    Event,
-    LoginAttempt,
-    PasswordResetToken,
-    RateEvent,
-    TeamInvite,
     User,
 )
 from app.services import stripe
+from app.services.cleanup import purge_old_rows
 from app.services.money import to_minor
 from app.services.payments import PaymentError
 from app.services.recurring import run_due
@@ -82,23 +77,8 @@ async def _list_admins() -> int:
 
 
 async def _purge() -> int:
-    """Delete rows that only mattered for a while. Safe to run on a schedule."""
-    now = datetime.now(UTC)
-    async with session_factory()() as session:
-        removed = 0
-        for model, age in (
-            (LoginAttempt, timedelta(days=1)),
-            (RateEvent, timedelta(days=1)),
-            (PasswordResetToken, timedelta(days=7)),
-            (TeamInvite, timedelta(days=30)),
-            (Event, timedelta(days=400)),
-        ):
-            result = await session.execute(
-                delete(model).where(model.created_at < now - age)
-            )
-            removed += result.rowcount
-        await session.commit()
-    print(f"Removed {removed} old rows.")
+    """Delete rows that only mattered for a while. The server also does this daily."""
+    print(f"Removed {await purge_old_rows()} old rows.")
     return 0
 
 

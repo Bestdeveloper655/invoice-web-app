@@ -95,6 +95,7 @@ async def plans():
         limits=PlanLimits(
             free_history=settings.free_history_limit,
             free_ai=settings.ai_free_lifetime_quota,
+            free_assist=settings.ai_free_assist_monthly_quota,
             pro_ai=settings.ai_pro_monthly_quota,
             free_emails=settings.free_emails_per_month,
             pro_emails=settings.pro_emails_per_month,

@@ -19,6 +19,8 @@ export type Plans = {
   limits: {
     free_history: number;
     free_ai: number;
+    /** "Improve" and reminder drafts a month, apart from the readings. */
+    free_assist: number;
     pro_ai: number;
     free_emails: number;
     pro_emails: number;

@@ -155,7 +155,7 @@ export function Editor() {
   async function improve(text: string): Promise<string> {
     try {
       const result = await rewriteDescription(text);
-      ai.setRemaining(result.quota_remaining);
+      ai.setRemaining(result.quota_remaining, "helper");
       return result.text;
     } catch (err) {
       setMessage({ tone: "error", body: messageFor(err) });
@@ -235,7 +235,7 @@ export function Editor() {
                   invoice={invoice}
                   isPro={isPro}
                   ai={ai.status}
-                  onAiRemaining={ai.setRemaining}
+                  onAiRemaining={(left) => ai.setRemaining(left, "helper")}
                   onConverted={open}
                   onSaved={editor.setStatus}
                   saveFirst={save}
@@ -275,7 +275,7 @@ export function Editor() {
                       )
                     }
                     onImprove={
-                      ai.status?.configured && ai.status.quota_remaining > 0
+                      ai.status?.configured && ai.status.assist_remaining > 0
                         ? improve
                         : undefined
                     }

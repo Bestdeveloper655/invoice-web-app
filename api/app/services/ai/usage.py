@@ -11,6 +11,12 @@ Three rules run through this file:
    or our own key was rejected, nothing was spent, and a free user with three
    uses should not lose one to our outage. The per-minute limit counts those
    too, so retrying a failure is still bounded.
+
+Free accounts have two allowances: a few readings of an invoice (from text,
+voice, a photo or a PDF) for the life of the account, which is the taster the
+spec describes, and a monthly allowance for the small helpers ("Improve" and
+reminder drafts), so tidying a line never uses up the taster. Pro has one
+monthly allowance for everything.
 """
 
 from __future__ import annotations
@@ -27,6 +33,9 @@ from app.services.ai.pricing import cost_usd
 from app.services.plans import ai_limit
 
 _PENDING = "pending"
+# Reading an invoice from text, voice, a photo or a PDF. Everything else is a
+# helper: "Improve" and reminder drafts.
+EXTRACTION = ("extract", "extract_file")
 # A claim older than this belongs to a request that died before settling.
 _CLAIM_LIFETIME = timedelta(minutes=10)
 
@@ -41,8 +50,22 @@ def month_start(now: datetime | None = None) -> datetime:
     return now.replace(day=1, hour=0, minute=0, second=0, microsecond=0)
 
 
-async def used(session: AsyncSession, user: User) -> int:
-    """Calls counted against the quota: this month on Pro, ever on Free."""
+def is_extraction(feature: str) -> bool:
+    return feature in EXTRACTION
+
+
+def limit(user: User, feature: str = "extract") -> int:
+    """The allowance this feature draws from."""
+    if user.is_pro or is_extraction(feature):
+        return ai_limit(user)
+    return settings.ai_free_assist_monthly_quota
+
+
+async def used(session: AsyncSession, user: User, feature: str = "extract") -> int:
+    """Calls counted against the allowance `feature` draws from.
+
+    Pro: every feature, this month. Free: readings ever, or helpers this month.
+    """
     query = (
         select(func.count())
         .select_from(AiUsageLog)
@@ -59,11 +82,18 @@ async def used(session: AsyncSession, user: User) -> int:
     )
     if user.is_pro:
         query = query.where(AiUsageLog.created_at >= month_start())
+    elif is_extraction(feature):
+        query = query.where(AiUsageLog.feature.in_(EXTRACTION))
+    else:
+        query = query.where(
+            AiUsageLog.feature.not_in(EXTRACTION),
+            AiUsageLog.created_at >= month_start(),
+        )
     return await session.scalar(query) or 0
 
 
-async def remaining(session: AsyncSession, user: User) -> int:
-    return max(0, ai_limit(user) - await used(session, user))
+async def remaining(session: AsyncSession, user: User, feature: str = "extract") -> int:
+    return max(0, limit(user, feature) - await used(session, user, feature))
 
 
 async def claim(session: AsyncSession, user: User, *, feature: str) -> AiUsageLog:
@@ -89,16 +119,21 @@ async def claim(session: AsyncSession, user: User, *, feature: str) -> AiUsageLo
             headers={"Retry-After": "60"},
         )
 
-    if await remaining(session, user) <= 0:
-        raise HTTPException(
-            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
-            detail=(
-                f"You've used all {ai_limit(user)} AI uses for this month. "
+    if await remaining(session, user, feature) <= 0:
+        allowance = limit(user, feature)
+        if user.is_pro:
+            detail = (
+                f"You've used all {allowance} AI uses for this month. "
                 "The limit resets on the 1st."
-                if user.is_pro
-                else f"You've used all {ai_limit(user)} free AI uses."
-            ),
-        )
+            )
+        elif is_extraction(feature):
+            detail = f"You've used all {allowance} free AI invoice readings."
+        else:
+            detail = (
+                f"You've used all {allowance} free Improve and reminder uses this "
+                "month. They come back on the 1st."
+            )
+        raise HTTPException(status_code=status.HTTP_429_TOO_MANY_REQUESTS, detail=detail)
 
     entry = AiUsageLog(
         user_id=user.id,

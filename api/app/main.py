@@ -25,6 +25,7 @@ from app.routers import (
     share,
     team,
 )
+from app.services.cleanup import run_daily as clean_up_daily
 from app.services.recurring import run_forever
 
 if settings.sentry_dsn:
@@ -54,17 +55,17 @@ async def lifespan(app: FastAPI):
         )
     playwright = await async_playwright().start()
     app.state.browser = await playwright.chromium.launch(args=["--no-sandbox"])
-    scheduler = (
-        asyncio.create_task(run_forever(app.state.browser))
-        if settings.database_configured and settings.recurring_poll_minutes > 0
-        else None
-    )
+    timers = []
+    if settings.database_configured and settings.recurring_poll_minutes > 0:
+        timers.append(asyncio.create_task(run_forever(app.state.browser)))
+    if settings.database_configured and settings.cleanup_every_hours > 0:
+        timers.append(asyncio.create_task(clean_up_daily()))
     try:
         yield
     finally:
-        if scheduler:
-            scheduler.cancel()
-            await asyncio.gather(scheduler, return_exceptions=True)
+        for timer in timers:
+            timer.cancel()
+        await asyncio.gather(*timers, return_exceptions=True)
         await app.state.browser.close()
         await playwright.stop()
         await dispose_engine()

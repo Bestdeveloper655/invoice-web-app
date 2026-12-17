@@ -26,9 +26,23 @@ export function useAiStatus(userId: string | null) {
     void refresh();
   }, [refresh]);
 
-  const setRemaining = useCallback((quota_remaining: number) => {
-    setState((s) => (s ? { ...s, status: { ...s.status, quota_remaining } } : s));
-  }, []);
+  /**
+   * What a reply said is left. Reading an invoice and the helpers ("Improve",
+   * reminders) are one allowance on Pro and two on Free.
+   */
+  const setRemaining = useCallback(
+    (remaining: number, allowance: "reading" | "helper" = "reading") => {
+      setState((s) => {
+        if (!s) return s;
+        const shared = s.status.quota_period === "month";
+        const status = { ...s.status };
+        if (shared || allowance === "reading") status.quota_remaining = remaining;
+        if (shared || allowance === "helper") status.assist_remaining = remaining;
+        return { ...s, status };
+      });
+    },
+    [],
+  );
 
   return {
     // Never the previous account's numbers.

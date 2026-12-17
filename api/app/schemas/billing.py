@@ -13,6 +13,7 @@ class PlanPrice(BaseModel):
 class PlanLimits(BaseModel):
     free_history: int
     free_ai: int
+    free_assist: int
     pro_ai: int
     free_emails: int
     pro_emails: int

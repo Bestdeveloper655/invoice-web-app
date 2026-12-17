@@ -55,5 +55,9 @@ class AiStatus(BaseModel):
     quota_remaining: int
     # Free uses are for the life of the account; Pro's come back every month.
     quota_period: Literal["lifetime", "month"]
+    # "Improve" and reminder drafts. On Pro the same allowance as above; on
+    # Free a separate one that comes back monthly.
+    assist_quota: int
+    assist_remaining: int
     max_upload_mb: float
     max_text_chars: int
