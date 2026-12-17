@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import json
 import uuid
 from datetime import UTC, datetime, timedelta
 from types import SimpleNamespace
@@ -19,6 +20,7 @@ from app.routers import google
 from app.services import mailer
 from app.services.ai import extract
 from tests.conftest import invoice, reset_limits, set_user
+from tests.test_ai_extract import raw
 
 PNG = (
     "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4"
@@ -330,17 +332,54 @@ class TestAi:
     async def rewrite(self, client):
         return await client.post("/ai/rewrite", json={"text": "fixed sink"})
 
-    async def test_free_gets_three_ever(self, sign_up, model):
+    async def read(self, client, model):
+        model.append(json.dumps(raw()))
+        return await client.post("/ai/extract", json={"text": "3 hours at 150"})
+
+    async def test_free_gets_three_readings_ever(self, sign_up, model):
         me = await sign_up()
-        left = [(await self.rewrite(me)).json()["quota_remaining"] for _ in range(3)]
+        left = [(await self.read(me, model)).json()["quota_remaining"] for _ in range(3)]
         assert left == [2, 1, 0]
-        blocked = await self.rewrite(me)
+        blocked = await self.read(me, model)
         assert blocked.status_code == 429
-        assert "free" in blocked.json()["detail"]
+        assert "free AI invoice readings" in blocked.json()["detail"]
         status = (await me.get("/ai/status")).json()
         assert (status["quota"], status["quota_period"]) == (3, "lifetime")
 
-    async def test_simultaneous_calls_cannot_pass_the_quota(self, sign_up, model):
+    async def test_improve_does_not_use_up_free_readings(self, sign_up, model, monkeypatch):
+        """The spec's taster is three readings. Tidying lines has its own allowance."""
+        monkeypatch.setattr(settings, "ai_free_assist_monthly_quota", 2)
+        me = await sign_up()
+        left = [(await self.rewrite(me)).json()["quota_remaining"] for _ in range(2)]
+        assert left == [1, 0]
+        blocked = await self.rewrite(me)
+        assert blocked.status_code == 429
+        assert "Improve and reminder" in blocked.json()["detail"]
+        status = (await me.get("/ai/status")).json()
+        assert (status["quota_remaining"], status["assist_quota"]) == (3, 2)
+        assert status["assist_remaining"] == 0
+        assert (await self.read(me, model)).status_code == 200
+
+    async def test_free_helpers_come_back_each_month(self, sign_up, model, monkeypatch):
+        monkeypatch.setattr(settings, "ai_free_assist_monthly_quota", 1)
+        me = await sign_up()
+        assert (await self.rewrite(me)).status_code == 200
+        async with db.session_factory()() as session:
+            row = await session.scalar(select(AiUsageLog))
+            row.created_at = datetime.now(UTC) - timedelta(days=40)
+            await session.commit()
+        assert (await me.get("/ai/status")).json()["assist_remaining"] == 1
+
+    async def test_pro_has_one_allowance_for_everything(self, sign_up, model):
+        me = await sign_up(pro=True)
+        await self.rewrite(me)
+        await self.read(me, model)
+        status = (await me.get("/ai/status")).json()
+        assert status["quota_remaining"] == status["assist_remaining"]
+        assert status["quota_remaining"] == settings.ai_pro_monthly_quota - 2
+
+    async def test_simultaneous_calls_cannot_pass_the_quota(self, sign_up, model, monkeypatch):
+        monkeypatch.setattr(settings, "ai_free_assist_monthly_quota", 3)
         me = await sign_up()
         replies = await asyncio.gather(*(self.rewrite(me) for _ in range(5)))
         assert sorted(r.status_code for r in replies) == [200] * 3 + [429] * 2
@@ -369,7 +408,8 @@ class TestAi:
         )
         model.append(request)
         assert (await self.rewrite(me)).status_code == 502
-        assert (await me.get("/ai/status")).json()["quota_remaining"] == 3
+        status = (await me.get("/ai/status")).json()
+        assert (status["quota_remaining"], status["assist_remaining"]) == (3, 20)
 
     async def test_a_file_must_be_what_it_claims(self, sign_up, model):
         me = await sign_up()

@@ -50,6 +50,8 @@ async def ai_status(user: Account, session: SessionDep):
         quota=ai_limit(user),
         quota_remaining=await usage.remaining(session, user),
         quota_period="month" if user.is_pro else "lifetime",
+        assist_quota=usage.limit(user, "rewrite"),
+        assist_remaining=await usage.remaining(session, user, "rewrite"),
         max_upload_mb=round(settings.ai_max_upload_bytes / 1_048_576, 1),
         max_text_chars=settings.ai_max_text_chars,
     )
@@ -130,7 +132,7 @@ async def rewrite(body: RewriteRequest, user: Account, session: SessionDep):
         output_tokens=cost.output_tokens,
     )
     return RewriteResponse(
-        text=text, quota_remaining=await usage.remaining(session, user)
+        text=text, quota_remaining=await usage.remaining(session, user, "rewrite")
     )
 
 
@@ -179,7 +181,7 @@ async def reminder(body: ReminderRequest, user: Account, session: SessionDep):
     return ReminderResponse(
         subject=subject,
         body=text,
-        quota_remaining=await usage.remaining(session, user),
+        quota_remaining=await usage.remaining(session, user, "reminder"),
     )
 
 

@@ -112,6 +112,11 @@ export default function PrivacyPage() {
         send email, and Anthropic for AI features. They handle data only to provide those
         services. We do not sell your data.
       </p>
+      <p>
+        If you use Speak, your browser&apos;s own speech service turns your voice into
+        text: Google&apos;s in Chrome and Edge, Apple&apos;s in Safari. We receive only
+        the text, never the recording.
+      </p>
 
       <h2>Your choices</h2>
       <p>

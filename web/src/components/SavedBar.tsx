@@ -202,7 +202,7 @@ export function SavedBar({
       {panel === "remind" && (
         <ReminderPanel
           to={invoice.client.email}
-          remaining={ai?.quota_remaining ?? 0}
+          remaining={ai?.assist_remaining ?? 0}
           onRemaining={onAiRemaining}
           saveFirst={async () => (await saveFirst())?.id ?? null}
         />

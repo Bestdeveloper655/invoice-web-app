@@ -379,7 +379,8 @@ class TestReminder:
         saved = await save(me, due_date=due, amount_paid_minor=3000, language="fr")
         body = {"invoice_id": saved["id"], "tone": "firm"}
         reply = (await me.post("/ai/reminder", json=body)).json()
-        assert (reply["subject"], reply["quota_remaining"]) == ("Invoice due", 2)
+        left = settings.ai_free_assist_monthly_quota - 1
+        assert (reply["subject"], reply["quota_remaining"]) == ("Invoice due", left)
         [facts] = asked
         assert facts["amount_due"] == "USD 300.00"
         assert facts["timing"] == "9 days overdue"

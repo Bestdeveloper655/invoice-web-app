@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useRef, useState } from "react";
+import { useCallback, useRef, useState } from "react";
 
 import { useAuth } from "@/components/AuthProvider";
 import { messageFor } from "@/lib/api";
@@ -11,6 +11,9 @@ import {
   type AiStatus,
   type ExtractResult,
 } from "@/lib/ai";
+import { LANGUAGES } from "@/lib/invoice/documents";
+import { SPEECH_LOCALES, combine, defaultSpeechLanguage } from "@/lib/speech";
+import { useSpeech } from "@/lib/useSpeech";
 
 type Props = {
   status: AiStatus | null;
@@ -23,7 +26,8 @@ type Props = {
 const ACCEPT = "image/jpeg,image/png,image/gif,image/webp,application/pdf";
 
 /**
- * Describe a job, or upload a receipt, and get a filled-in invoice.
+ * Describe a job (typed or spoken), or upload a receipt, and get a filled-in
+ * invoice.
  *
  * The result is presented as a draft throughout — "review the figures", the
  * model's own confidence, and anything it was unsure about. An extraction
@@ -40,19 +44,21 @@ export function AiPanel({ status, onRemaining, onRefresh, onExtracted }: Props) 
   const [error, setError] = useState<string | null>(null);
   const [result, setResult] = useState<ExtractResult | null>(null);
   const fileInput = useRef<HTMLInputElement>(null);
+  const [speechLanguage, setSpeechLanguage] = useState(() =>
+    typeof navigator === "undefined" ? "en" : defaultSpeechLanguage(navigator.languages),
+  );
 
+  const exhausted = status?.quota_remaining === 0;
   const canSubmit = !busy && (file !== null || text.trim().length > 0);
 
-  async function handleSubmit(e: React.FormEvent) {
-    e.preventDefault();
-    if (!canSubmit) return;
+  async function run(input: string) {
     setBusy(true);
     setError(null);
     setResult(null);
     try {
       const extracted = file
-        ? await extractFromFile(file, text)
-        : await extractFromText(text.trim());
+        ? await extractFromFile(file, input)
+        : await extractFromText(input.trim());
       setResult(extracted);
       onExtracted(extracted);
       onRemaining(extracted.quota_remaining);
@@ -66,6 +72,25 @@ export function AiPanel({ status, onRemaining, onRefresh, onExtracted }: Props) 
       setBusy(false);
     }
   }
+
+  function handleSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    if (canSubmit) void run(text);
+  }
+
+  // Saying "done" is the same as typing it and pressing the button. What was
+  // said stays in the box, so it can be corrected and sent again.
+  const speech = useSpeech(
+    useCallback(
+      (spoken: string) => {
+        const full = combine(text, spoken, status?.max_text_chars);
+        setText(full);
+        if (!busy && !exhausted && (file || full)) void run(full);
+      },
+      // eslint-disable-next-line react-hooks/exhaustive-deps -- run reads the same state
+      [text, status?.max_text_chars, busy, exhausted, file],
+    ),
+  );
 
   function chooseFile(chosen: File | null) {
     const limit = status?.max_upload_mb;
@@ -116,7 +141,8 @@ export function AiPanel({ status, onRemaining, onRefresh, onExtracted }: Props) 
     );
   }
 
-  const exhausted = status?.quota_remaining === 0;
+  const shown = speech.listening ? combine(text, speech.heard, status?.max_text_chars) : text;
+  const problem = error ?? speech.error;
 
   return (
     <div className="form-card p-6">
@@ -132,7 +158,11 @@ export function AiPanel({ status, onRemaining, onRefresh, onExtracted }: Props) 
 
       <form onSubmit={handleSubmit} className="mt-4">
         <label className="input-label" htmlFor="ai-text">
-          {file ? "Anything else we should know? (optional)" : "Describe the work"}
+          {file
+            ? "Anything else we should know? (optional)"
+            : speech.supported
+              ? "Describe the work, or press Speak and say it"
+              : "Describe the work"}
         </label>
         <textarea
           id="ai-text"
@@ -144,9 +174,27 @@ export function AiPanel({ status, onRemaining, onRefresh, onExtracted }: Props) 
               ? "e.g. ignore the second page, bill this to Malik Traders"
               : "e.g. 3 hours consulting at $150/hr for Malik Traders, plus $200 for materials, due in 30 days"
           }
-          value={text}
+          value={shown}
+          readOnly={speech.listening}
+          aria-describedby={speech.listening ? "ai-listening" : undefined}
           onChange={(e) => setText(e.target.value)}
         />
+
+        {speech.listening && (
+          <p
+            id="ai-listening"
+            role="status"
+            className="mt-2 flex items-center gap-2 text-[12.5px] font-semibold"
+            style={{ color: "var(--danger)" }}
+          >
+            <span
+              aria-hidden
+              className="inline-block h-2 w-2 animate-pulse rounded-full"
+              style={{ background: "var(--danger)" }}
+            />
+            Listening… press Done when you have finished.
+          </p>
+        )}
 
         <div className="mt-3 flex flex-wrap items-center gap-3">
           <input
@@ -160,6 +208,62 @@ export function AiPanel({ status, onRemaining, onRefresh, onExtracted }: Props) 
           <label htmlFor="ai-file" className="dashed-btn cursor-pointer px-3.5 py-2 text-[13px]">
             {file ? "Choose a different file" : "Upload a receipt or PDF"}
           </label>
+
+          {speech.supported && (
+            <span className="inline-flex items-center gap-2">
+              {speech.listening ? (
+                <>
+                  <button
+                    type="button"
+                    onClick={speech.stop}
+                    className="dashed-btn px-3.5 py-2 text-[13px] font-semibold"
+                    style={{ color: "var(--danger)", borderColor: "var(--danger)" }}
+                  >
+                    Done
+                  </button>
+                  <button
+                    type="button"
+                    onClick={speech.cancel}
+                    className="text-[12.5px] font-semibold underline underline-offset-2"
+                    style={{ color: "var(--form-label)" }}
+                  >
+                    cancel
+                  </button>
+                </>
+              ) : (
+                <>
+                  <button
+                    type="button"
+                    disabled={busy || exhausted}
+                    onClick={() => {
+                      setError(null);
+                      speech.clearError();
+                      speech.start(SPEECH_LOCALES[speechLanguage] ?? "en-US");
+                    }}
+                    className="dashed-btn px-3.5 py-2 text-[13px] disabled:opacity-50"
+                  >
+                    <span aria-hidden>🎤 </span>Speak
+                  </button>
+                  <label className="sr-only" htmlFor="ai-speech-language">
+                    Language you will speak
+                  </label>
+                  <select
+                    id="ai-speech-language"
+                    value={speechLanguage}
+                    onChange={(e) => setSpeechLanguage(e.target.value)}
+                    className="input h-9 w-auto py-0 text-[12.5px]"
+                    title="Language you will speak"
+                  >
+                    {LANGUAGES.map((language) => (
+                      <option key={language.code} value={language.code}>
+                        {language.name}
+                      </option>
+                    ))}
+                  </select>
+                </>
+              )}
+            </span>
+          )}
 
           {file && (
             <span
@@ -181,7 +285,7 @@ export function AiPanel({ status, onRemaining, onRefresh, onExtracted }: Props) 
 
           <button
             type="submit"
-            disabled={!canSubmit || exhausted}
+            disabled={!canSubmit || exhausted || speech.listening}
             className="btn btn-neon ml-auto h-10 px-5 text-[13.5px]"
           >
             {busy ? "Reading…" : "Fill in the invoice"}
@@ -199,7 +303,7 @@ export function AiPanel({ status, onRemaining, onRefresh, onExtracted }: Props) 
         <p className="mt-3 text-[13px]" style={{ color: "var(--danger)" }}>
           {status?.quota_period === "month"
             ? `You've used all ${status.quota} AI uses this month. The limit resets on the 1st.`
-            : `You've used all ${status?.quota} free AI uses. You can still fill in the invoice yourself.`}{" "}
+            : `You've used all ${status?.quota} free AI invoice readings. You can still fill in the invoice yourself.`}{" "}
           {status?.quota_period === "lifetime" && (
             <Link href="/pricing" className="font-semibold underline underline-offset-2">
               Get more with Pro
@@ -208,7 +312,7 @@ export function AiPanel({ status, onRemaining, onRefresh, onExtracted }: Props) 
         </p>
       )}
 
-      {error && (
+      {problem && (
         <div
           role="alert"
           className="mt-4 rounded-lg border px-3.5 py-2.5 text-[13px]"
@@ -218,7 +322,7 @@ export function AiPanel({ status, onRemaining, onRefresh, onExtracted }: Props) 
             color: "var(--danger)",
           }}
         >
-          {error}
+          {problem}
         </div>
       )}
 
