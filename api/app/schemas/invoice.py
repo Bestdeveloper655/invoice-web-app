@@ -170,9 +170,13 @@ class Invoice(BaseModel):
     issue_date: date | None = None
     due_date: date | None = None
     payment_terms: str = Field(default="", max_length=120)
+    # The buyer's own reference for the purchase.
+    po_number: str = Field(default="", max_length=80)
 
     sender: Party = Field(default_factory=Party)
     client: Party = Field(default_factory=Party)
+    # Only when goods go somewhere other than the billing address.
+    ship_to: str = Field(default="", max_length=1000)
 
     items: list[LineItem] = Field(default_factory=list, max_length=MAX_ITEMS)
 

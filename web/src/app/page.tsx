@@ -1,5 +1,11 @@
-import { Editor } from "@/components/Editor";
+import { GeneratorPage } from "@/components/GeneratorPage";
+import { GENERATORS } from "@/lib/generators";
+
+export const metadata = {
+  description: GENERATORS.invoice.description,
+  alternates: { canonical: "/" },
+};
 
 export default function Home() {
-  return <Editor />;
+  return <GeneratorPage type="invoice" />;
 }

@@ -83,6 +83,8 @@ const FIELDS: Record<string, string> = {
   amount_paid_minor: "Amount paid",
   number: "Invoice number",
   payment_terms: "Payment terms",
+  po_number: "PO number",
+  ship_to: "Ship to",
   logo_data_uri: "Logo",
   payment_url: "Payment link",
   starts_on: "Start date",

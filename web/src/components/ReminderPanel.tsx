@@ -76,7 +76,7 @@ export function ReminderPanel({
           type="button"
           onClick={write}
           disabled={busy || remaining <= 0}
-          className="btn btn-neon"
+          className="btn btn-primary"
         >
           {busy ? "Writing…" : draft ? "Write another" : "Write it"}
         </button>
@@ -109,7 +109,7 @@ export function ReminderPanel({
             />
           </label>
           <div className="flex flex-wrap items-center gap-2">
-            <a href={mailto} className="btn btn-neon">
+            <a href={mailto} className="btn btn-primary">
               Open in my email app
             </a>
             <button type="button" onClick={copy} className="btn btn-ghost">

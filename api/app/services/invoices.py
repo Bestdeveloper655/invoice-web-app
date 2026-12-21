@@ -121,8 +121,10 @@ async def write(
     row.issue_date = invoice.issue_date
     row.due_date = invoice.due_date
     row.payment_terms = invoice.payment_terms
+    row.po_number = invoice.po_number
     row.sender = invoice.sender.model_dump()
     row.client_snapshot = invoice.client.model_dump()
+    row.ship_to = invoice.ship_to
     row.client_id = client_id
     row.tax_type = invoice.tax.type.value
     row.tax_value = invoice.tax.value
@@ -184,8 +186,10 @@ def to_schema(row: InvoiceRow) -> Invoice:
         issue_date=row.issue_date,
         due_date=row.due_date,
         payment_terms=row.payment_terms,
+        po_number=row.po_number,
         sender=Party(**row.sender),
         client=Party(**row.client_snapshot),
+        ship_to=row.ship_to,
         items=[
             LineItem(
                 description=item.description,

@@ -1,9 +1,10 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import Link from "next/link";
+import { useEffect, useRef, type ReactNode } from "react";
 
 import { useAuth } from "@/components/AuthProvider";
-import { AD_CLIENT, AD_SLOTS } from "@/lib/ads";
+import { AD_CLIENT, AD_PREVIEW, AD_SLOTS } from "@/lib/ads";
 import { useConsent, type Consent } from "@/lib/consent";
 
 type AdsQueue = Array<Record<string, never>> & { requestNonPersonalizedAds?: 0 | 1 };
@@ -31,7 +32,17 @@ export function AdSlot({
   const consent = useConsent();
   const slot = AD_SLOTS[placement];
 
-  if (!AD_CLIENT || !slot || loading || isPro || !consent) return null;
+  if (loading || isPro) return null;
+  if (AD_PREVIEW) {
+    return (
+      <Frame className={className}>
+        <div className="grid min-h-[250px] place-items-center rounded-[6px] border border-dashed border-border-strong bg-surface-2 text-[13px] text-text-faint">
+          Google ad
+        </div>
+      </Frame>
+    );
+  }
+  if (!AD_CLIENT || !slot || !consent) return null;
   return <Ad key={consent} slot={slot} consent={consent} className={className} />;
 }
 
@@ -56,7 +67,7 @@ function Ad({
   }, [consent]);
 
   return (
-    <aside aria-label="Advertisement" className={`no-print min-h-[100px] ${className}`}>
+    <Frame className={className}>
       <ins
         className="adsbygoogle block"
         data-ad-client={AD_CLIENT}
@@ -64,6 +75,21 @@ function Ad({
         data-ad-format="auto"
         data-full-width-responsive="true"
       />
+    </Frame>
+  );
+}
+
+/** Says what it is, and how to be rid of it. */
+function Frame({ className, children }: { className: string; children: ReactNode }) {
+  return (
+    <aside aria-label="Advertisement" className={`no-print min-h-[100px] ${className}`}>
+      <p className="mb-1.5 flex justify-between text-[11.5px] text-text-faint">
+        <span>Advertisement</span>
+        <Link href="/pricing" className="underline underline-offset-2 hover:text-text">
+          Remove ads
+        </Link>
+      </p>
+      {children}
     </aside>
   );
 }

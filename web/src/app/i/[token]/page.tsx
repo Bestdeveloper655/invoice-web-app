@@ -45,12 +45,12 @@ export default async function SharedInvoicePage({ params }: Props) {
         <p className="text-[13.5px] text-text-muted">
           {STATUS_NOTES[status]}
         </p>
-        <a href={`/api/share/${token}/pdf`} className="btn btn-neon">
+        <a href={`/api/share/${token}/pdf`} className="btn btn-primary">
           Download PDF
         </a>
       </div>
       <div
-        className="overflow-hidden rounded-[18px]"
+        className="overflow-hidden rounded-[4px]"
         style={{ boxShadow: "var(--shadow-card)" }}
       >
         <InvoiceDocument invoice={invoice} totals={totals} style={style} branded={branded} />

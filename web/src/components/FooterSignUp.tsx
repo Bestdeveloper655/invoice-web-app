@@ -12,10 +12,10 @@ export function FooterSignUp() {
     <div>
       <h2 className="mb-2 text-[15px] font-semibold">Get started free</h2>
       <p className="mb-4 max-w-[280px] text-[13px] leading-relaxed text-text-muted">
-        Create an account to save your invoices, share them with a link, and try the AI
-        features.
+        Let AI fill in your invoices, keep them in one place, and send them by link or
+        email.
       </p>
-      <Link href="/signup" className="btn btn-neon">
+      <Link href="/signup" className="btn btn-primary">
         Sign up free
       </Link>
     </div>

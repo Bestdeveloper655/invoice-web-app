@@ -25,7 +25,7 @@ export function SignedIn({
         <>
           <p>{prompt}</p>
           <div className="mt-5 flex flex-wrap justify-center gap-3">
-            <Link href="/signup" className="btn btn-neon">
+            <Link href="/signup" className="btn btn-primary">
               Create a free account
             </Link>
             <Link href="/login" className="btn btn-ghost">

@@ -14,15 +14,14 @@ import {
 
 import { AdSlot } from "@/components/AdSlot";
 import { AiPanel } from "@/components/AiPanel";
-import { Aurora } from "@/components/Aurora";
 import { useAuth } from "@/components/AuthProvider";
 import { ClientPicker } from "@/components/ClientPicker";
-import { Hero } from "@/components/Hero";
+import { Icon } from "@/components/Icon";
 import { InvoiceDocument } from "@/components/InvoiceDocument";
 import { InvoiceForm } from "@/components/InvoiceForm";
 import { Notice } from "@/components/Notice";
 import { SavedBar } from "@/components/SavedBar";
-import { SheetControls } from "@/components/SheetControls";
+import { SheetSettings } from "@/components/SheetSettings";
 import { SiteFooter } from "@/components/SiteFooter";
 import { SiteHeader } from "@/components/SiteHeader";
 import { rewriteDescription } from "@/lib/ai";
@@ -30,21 +29,37 @@ import { count } from "@/lib/analytics";
 import { ApiError, messageFor } from "@/lib/api";
 import { DEFAULT_STYLE } from "@/lib/invoice/style";
 import { computeTotals } from "@/lib/invoice/totals";
+import type { DocumentType } from "@/lib/invoice/types";
 import { downloadDraft, downloadSaved, fetchInvoice } from "@/lib/saved";
 import { useAiStatus } from "@/lib/useAiStatus";
 import { hasContent, useInvoice } from "@/lib/useInvoice";
 
 type Message = { tone: "error" | "info"; body: ReactNode };
 
-export function Editor() {
+export function Editor({
+  startType,
+  title,
+  lead,
+  children,
+}: {
+  /** The kind of document this page is for. Any kind, if left out. */
+  startType?: DocumentType;
+  title: string;
+  lead: string;
+  /** Below the sheet. */
+  children?: ReactNode;
+}) {
   const router = useRouter();
   const [query, setQuery] = useState("");
-  const { user, loading: authLoading, isPro } = useAuth();
+  const { user, loading: authLoading, isPro, config } = useAuth();
   const editor = useInvoice(user, authLoading);
-  const { doc, open, reset } = editor;
+  const { doc, open, reset, setType } = editor;
   const ai = useAiStatus(user?.id ?? null);
 
   const [preview, setPreview] = useState(false);
+  const [aiOpen, setAiOpen] = useState(false);
+  /** Goes up each time Save & send is pressed, to open the email form afresh. */
+  const [sends, setSends] = useState(0);
   const [downloading, setDownloading] = useState(false);
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState<Message | null>(null);
@@ -64,6 +79,15 @@ export function Editor() {
     !invoice ||
     !hasContent(invoice) ||
     window.confirm("This invoice has unsaved changes. Discard them?");
+
+  const startAgain = () => {
+    if (!mayDiscard()) return;
+    reset();
+    if (startType) setType(startType);
+    setPreview(false);
+    setSends(0);
+    setMessage(null);
+  };
 
   /** Save to the account. Returns null, with the reason on screen, on failure. */
   async function save() {
@@ -105,6 +129,17 @@ export function Editor() {
     } finally {
       setDownloading(false);
     }
+  }
+
+  async function handleSaveAndSend() {
+    if (!user) {
+      router.push("/signup");
+      return;
+    }
+    setMessage(null);
+    if (!(await save())) return;
+    setSends((n) => n + 1);
+    showWorkspace();
   }
 
   // Links from other pages say what to do in the address: open an invoice,
@@ -152,6 +187,20 @@ export function Editor() {
     void actRef.current();
   }, [query, ready]);
 
+  // Once, on arriving at a page for one kind of document. A draft keeps what has
+  // been typed; a document already on the account is left as it is there.
+  const typed = useRef(false);
+  useEffect(() => {
+    if (!ready || typed.current) return;
+    typed.current = true;
+    if (!startType || !doc || doc.invoice.type === startType) return;
+    if (doc.saved) {
+      if (doc.dirty) return;
+      reset();
+    }
+    setType(startType);
+  }, [ready, startType, doc, reset, setType]);
+
   async function improve(text: string): Promise<string> {
     try {
       const result = await rewriteDescription(text);
@@ -164,98 +213,112 @@ export function Editor() {
     }
   }
 
+  const send = (
+    <button
+      type="button"
+      onClick={handleSaveAndSend}
+      disabled={saving || !invoice || !hasContent(invoice)}
+      className="btn btn-primary h-11 w-full text-[15px]"
+    >
+      {saving ? "Saving…" : user && !config.email ? "Save & share" : "Save & send"}
+    </button>
+  );
+  const download = (
+    <button
+      type="button"
+      onClick={handleDownload}
+      disabled={downloading}
+      className="btn btn-ghost h-11 w-full text-[15px]"
+    >
+      <Icon name="download" />
+      {downloading ? "Generating…" : "Download PDF"}
+    </button>
+  );
+
   return (
     <>
       <Suspense>
         <AddressReader onChange={setQuery} />
       </Suspense>
-      <Aurora />
 
-      <div className="page min-h-screen">
+      <div className="min-h-screen">
         <SiteHeader />
+        <div className="border-b border-border bg-surface">
+          <div className="mx-auto flex max-w-[1368px] flex-wrap items-center justify-between gap-x-8 gap-y-4 px-4 py-6 sm:px-6 sm:py-8">
+            <div>
+              <h1 className="hero-title text-[30px] sm:text-[40px]">{title}</h1>
+              <p className="mt-1.5 text-[16px] text-text-muted sm:text-[18px]">{lead}</p>
+            </div>
+            <button
+              type="button"
+              aria-expanded={aiOpen}
+              onClick={() => setAiOpen((v) => !v)}
+              className="btn btn-primary h-12 px-6 text-[16px]"
+            >
+              <Icon name="sparkle" />
+              Create with AI
+            </button>
+          </div>
+        </div>
 
-        <Hero
-          onPreview={() => {
-            setPreview(true);
-            showWorkspace();
-          }}
-          onDownload={handleDownload}
-          downloading={downloading}
-          disabled={!doc}
-        />
-
-        <section
-          id="invoice"
-          ref={workspaceRef}
-          className="scroll-mt-4 px-4 pb-24 sm:px-6"
-        >
+        <section id="invoice" ref={workspaceRef} className="scroll-mt-4 px-4 pb-12 pt-7 sm:px-6 sm:pt-9">
           {!doc || !invoice || !totals ? (
-            <p className="py-20 text-center text-sm text-text-muted">Loading…</p>
+            // As tall as what replaces it, so the page below doesn't jump.
+            <p className="mx-auto min-h-[1000px] max-w-[1320px] py-20 text-center text-sm text-text-muted">
+              Loading…
+            </p>
           ) : (
-            <div className="mx-auto max-w-[1500px] space-y-5">
-              {message && (
-                <Notice tone={message.tone} className="text-center">
-                  {message.body}
-                </Notice>
-              )}
+            <div className="mx-auto grid max-w-[1320px] grid-cols-[minmax(0,1fr)] items-start gap-x-8 gap-y-7 xl:grid-cols-[minmax(0,1fr)_15rem]">
+              <div className="min-w-0 space-y-4">
+                {message && <Notice tone={message.tone}>{message.body}</Notice>}
 
-              <SheetControls
-                style={doc.style}
-                canStyle={isPro}
-                onStyle={(next) => editor.patch(() => ({ style: next }))}
-                pageSize={doc.pageSize}
-                onPageSize={(pageSize) => editor.patch(() => ({ pageSize }))}
-                onNew={() => {
-                  if (!mayDiscard()) return;
-                  reset();
-                  setMessage(null);
-                }}
-                onPreview={() => setPreview((v) => !v)}
-                onDownload={handleDownload}
-                onSave={
-                  user
-                    ? () => {
-                        setMessage(null);
-                        void save();
-                      }
-                    : undefined
-                }
-                canSave={!saving && (doc.dirty || !doc.saved) && hasContent(invoice)}
-                saveLabel={
-                  saving ? "Saving…" : doc.saved ? (doc.dirty ? "Save changes" : "Saved") : "Save"
-                }
-                preview={preview}
-                downloading={downloading}
-              />
-
-              {user && doc.saved && (
-                <SavedBar
-                  key={doc.saved.id}
-                  saved={doc.saved}
-                  invoice={invoice}
-                  isPro={isPro}
-                  ai={ai.status}
-                  onAiRemaining={(left) => ai.setRemaining(left, "helper")}
-                  onConverted={open}
-                  onSaved={editor.setStatus}
-                  saveFirst={save}
-                />
-              )}
-
-              {/* Two panels above `xl`: form left, live preview right. Below
-                  that there is not enough width for both, so the Preview button
-                  swaps between them instead. */}
-              <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_minmax(0,760px)] xl:items-start">
-                <div
-                  className={[preview ? "hidden xl:block" : "", "min-w-0 space-y-5"].join(" ")}
-                >
-                  <AiPanel
-                    status={ai.status}
-                    onRemaining={ai.setRemaining}
-                    onRefresh={ai.refresh}
-                    onExtracted={(r) => editor.applyExtracted(r.invoice, r.days_to_pay)}
+                {user && doc.saved && (
+                  <SavedBar
+                    key={`${doc.saved.id}:${sends}`}
+                    startWithEmail={sends > 0}
+                    saved={doc.saved}
+                    invoice={invoice}
+                    isPro={isPro}
+                    ai={ai.status}
+                    onAiRemaining={(left) => ai.setRemaining(left, "helper")}
+                    onConverted={(made) => {
+                      setSends(0);
+                      open(made);
+                    }}
+                    onSaved={editor.setStatus}
+                    saveFirst={save}
                   />
+                )}
 
+                {aiOpen && (
+                  <div className="relative">
+                    <AiPanel
+                      status={ai.status}
+                      onRemaining={ai.setRemaining}
+                      onRefresh={ai.refresh}
+                      onExtracted={(r) => editor.applyExtracted(r.invoice, r.days_to_pay)}
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setAiOpen(false)}
+                      aria-label="Close AI"
+                      className="row-btn absolute right-3 top-3"
+                    >
+                      <Icon name="close" />
+                    </button>
+                  </div>
+                )}
+
+                {preview ? (
+                  <div className="paper overflow-hidden">
+                    <InvoiceDocument
+                      invoice={invoice}
+                      totals={totals}
+                      style={style}
+                      branded={!isPro}
+                    />
+                  </div>
+                ) : (
                   <InvoiceForm
                     invoice={invoice}
                     totals={totals}
@@ -279,45 +342,78 @@ export function Editor() {
                         ? improve
                         : undefined
                     }
-                    typeLocked={doc.saved !== null}
                     onUpdate={editor.update}
-                    onType={editor.setType}
-                    onCurrency={editor.setCurrency}
                     onUpdateItem={editor.updateItem}
                     onAddItem={editor.addItem}
                     onRemoveItem={editor.removeItem}
                     onMoveItem={editor.moveItem}
                   />
-                </div>
+                )}
 
-                <div
-                  className={[
-                    preview ? "" : "hidden xl:block",
-                    "min-w-0 xl:sticky xl:top-6",
-                  ].join(" ")}
-                >
-                  <div
-                    className="overflow-hidden rounded-[18px]"
-                    style={{ boxShadow: "var(--shadow-card)" }}
-                  >
-                    <InvoiceDocument
-                      invoice={invoice}
-                      totals={totals}
-                      style={style}
-                      branded={!isPro}
-                    />
-                  </div>
-                  <p className="no-print mt-3 text-center text-xs text-text-faint">
-                    This is how your PDF will look.
-                  </p>
+                {/* In reach while filling in the sheet on a smaller screen. It stays
+                    with the sheet, so it never covers an ad. */}
+                <div className="sticky bottom-0 z-10 -mx-4 flex gap-2.5 border-t border-border bg-surface px-4 py-3 sm:-mx-6 sm:px-6 xl:hidden">
+                  {download}
+                  {send}
                 </div>
               </div>
 
-              <AdSlot placement="editor" />
+              <aside aria-label="Actions and settings" className="space-y-6">
+                <div className="space-y-2.5">
+                  <div className="hidden space-y-2.5 xl:block">
+                    {send}
+                    {download}
+                  </div>
+                  <div className="flex justify-center gap-x-5 pt-1">
+                    <button
+                      type="button"
+                      onClick={() => setPreview((v) => !v)}
+                      className="text-btn"
+                    >
+                      {preview ? "Edit" : "Preview"}
+                    </button>
+                    {user && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setMessage(null);
+                          void save();
+                        }}
+                        disabled={saving || (!doc.dirty && doc.saved !== null) || !hasContent(invoice)}
+                        className="text-btn"
+                      >
+                        {doc.saved ? (doc.dirty ? "Save changes" : "Saved") : "Save"}
+                      </button>
+                    )}
+                    <button type="button" onClick={startAgain} className="text-btn">
+                      New
+                    </button>
+                  </div>
+                </div>
+
+                <div className="border-t border-border pt-4">
+                  <SheetSettings
+                    invoice={invoice}
+                    typeLocked={doc.saved !== null}
+                    onType={setType}
+                    onCurrency={editor.setCurrency}
+                    onLanguage={(language) => editor.update({ language })}
+                    pageSize={doc.pageSize}
+                    onPageSize={(pageSize) => editor.patch(() => ({ pageSize }))}
+                    style={doc.style}
+                    canStyle={isPro}
+                    onStyle={(next) => editor.patch(() => ({ style: next }))}
+                  />
+                </div>
+
+                <AdSlot placement="side" className="border-t border-border pt-4" />
+              </aside>
+
             </div>
           )}
         </section>
 
+        {children}
         <SiteFooter />
       </div>
     </>

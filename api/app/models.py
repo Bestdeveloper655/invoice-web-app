@@ -303,11 +303,15 @@ class Invoice(Base):
     issue_date: Mapped[date | None] = mapped_column(Date, default=None)
     due_date: Mapped[date | None] = mapped_column(Date, default=None)
     payment_terms: Mapped[str] = mapped_column(String(120), default="")
+    po_number: Mapped[str] = mapped_column(
+        String(80), default="", server_default=""
+    )
     status: Mapped[str] = mapped_column(String(20), default="draft", index=True)
 
     # Frozen copies of both parties as printed.
     sender: Mapped[dict] = mapped_column(JSONB, default=dict)
     client_snapshot: Mapped[dict] = mapped_column(JSONB, default=dict)
+    ship_to: Mapped[str] = mapped_column(Text, default="", server_default="")
 
     # Adjustment inputs, kept so the invoice can be reopened for editing.
     tax_type: Mapped[str] = mapped_column(String(10), default="none")

@@ -55,9 +55,11 @@ export const invoiceSchema = z.object({
   issue_date: z.string().nullable().default(null),
   due_date: z.string().nullable().default(null),
   payment_terms: z.string().default(""),
+  po_number: z.string().default(""),
 
   sender: partySchema,
   client: partySchema,
+  ship_to: z.string().default(""),
 
   items: z.array(lineItemSchema),
 

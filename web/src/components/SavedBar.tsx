@@ -40,6 +40,7 @@ export function SavedBar({
   onConverted,
   onSaved,
   saveFirst,
+  startWithEmail = false,
 }: {
   saved: Saved;
   invoice: Invoice;
@@ -51,11 +52,15 @@ export function SavedBar({
   onSaved: (saved: Saved) => void;
   /** Save any edits, so what goes out is what is on screen. */
   saveFirst: () => Promise<Saved | null>;
+  /** Open with the email form showing. */
+  startWithEmail?: boolean;
 }) {
   const { config } = useAuth();
   const [busy, setBusy] = useState(false);
-  const [panel, setPanel] = useState<Panel | null>(null);
-  const [to, setTo] = useState("");
+  const [panel, setPanel] = useState<Panel | null>(
+    startWithEmail && config.email ? "email" : null,
+  );
+  const [to, setTo] = useState(startWithEmail ? invoice.client.email : "");
   const [message, setMessage] = useState<{ tone: "error" | "info"; text: string } | null>(
     null,
   );
@@ -132,7 +137,7 @@ export function SavedBar({
             value={chosenStatus(saved.status)}
             disabled={busy}
             onChange={(e) => changeStatus(e.target.value as SettableStatus)}
-            className="input h-[2.25rem] w-auto px-2 py-0 text-[13px]"
+            className="input h-[2.25rem] w-auto text-[13px]"
           >
             {kind.statuses.map((status) => (
               <option key={status} value={status}>
@@ -219,7 +224,7 @@ export function SavedBar({
             onChange={(e) => setTo(e.target.value)}
             className="input min-w-0 flex-1"
           />
-          <button type="submit" disabled={busy} className="btn btn-neon">
+          <button type="submit" disabled={busy} className="btn btn-primary">
             {busy ? "Sending…" : `Send ${kind.label.toLowerCase()}`}
           </button>
         </form>

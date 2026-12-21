@@ -90,7 +90,7 @@ function HistoryList() {
         <p className="text-[14px] text-text-muted">
           No saved invoices yet. They appear here once you save or download one.
         </p>
-        <Link href="/?new=1" className="btn btn-neon mt-5">
+        <Link href="/?new=1" className="btn btn-primary mt-5">
           Create an invoice
         </Link>
       </div>
@@ -98,7 +98,7 @@ function HistoryList() {
   }
 
   return (
-    <div className="mx-auto max-w-[1000px] space-y-4">
+    <div className="mx-auto max-w-[1080px] space-y-4">
       {error && <Notice tone="error">{error}</Notice>}
 
       <div className="flex flex-wrap items-center gap-3">
@@ -106,7 +106,7 @@ function HistoryList() {
           type="search"
           aria-label="Search by number or client"
           placeholder="Search by number or client"
-          className="input min-w-0 flex-1 sm:max-w-[320px]"
+          className="input min-w-0 sm:max-w-[320px] sm:flex-1"
           value={q}
           onChange={(e) => {
             setQ(e.target.value);
@@ -115,7 +115,7 @@ function HistoryList() {
         />
         <select
           aria-label="Show"
-          className="input w-auto"
+          className="input w-auto max-sm:flex-1"
           value={type}
           onChange={(e) => {
             setType(e.target.value as DocumentType | "");
@@ -129,7 +129,7 @@ function HistoryList() {
             </option>
           ))}
         </select>
-        <Link href="/?new=1" className="btn btn-neon sm:ml-auto">
+        <Link href="/?new=1" className="btn btn-primary sm:ml-auto">
           New invoice
         </Link>
       </div>
@@ -139,35 +139,48 @@ function HistoryList() {
           {q ? `Nothing matches “${q}”.` : "Nothing of this kind yet."}
         </p>
       ) : (
-        <ul className="panel divide-y divide-border">
-          {list.items.map((item) => (
-            <Row
-              key={item.id}
-              item={item}
-              busy={busyId === item.id}
-              onStatus={(status) => act(item.id, () => setInvoiceStatus(item.id, status))}
-              onDownload={() =>
-                act(item.id, () => downloadSaved(item.id, item.number), false)
-              }
-              onDuplicate={() =>
-                act(
-                  item.id,
-                  async () => router.push(`/?invoice=${(await duplicateInvoice(item.id)).id}`),
-                  false,
-                )
-              }
-              onDelete={() => {
-                if (
-                  window.confirm(
-                    `Delete ${KINDS[item.type].label.toLowerCase()} ${item.number}? This can't be undone. If it repeats, that stops too.`,
-                  )
-                ) {
-                  void act(item.id, () => deleteInvoice(item.id));
+        <div className="panel">
+          <div
+            aria-hidden
+            className={`hidden border-b border-border px-4 py-2.5 text-[12.5px] font-medium text-text-faint ${COLUMNS}`}
+          >
+            <span>Number</span>
+            <span>Client</span>
+            <span>Date</span>
+            <span>Status</span>
+            <span className="text-right">Amount</span>
+            <span />
+          </div>
+          <ul className="divide-y divide-border">
+            {list.items.map((item) => (
+              <Row
+                key={item.id}
+                item={item}
+                busy={busyId === item.id}
+                onStatus={(status) => act(item.id, () => setInvoiceStatus(item.id, status))}
+                onDownload={() =>
+                  act(item.id, () => downloadSaved(item.id, item.number), false)
                 }
-              }}
-            />
-          ))}
-        </ul>
+                onDuplicate={() =>
+                  act(
+                    item.id,
+                    async () => router.push(`/?invoice=${(await duplicateInvoice(item.id)).id}`),
+                    false,
+                  )
+                }
+                onDelete={() => {
+                  if (
+                    window.confirm(
+                      `Delete ${KINDS[item.type].label.toLowerCase()} ${item.number}? This can't be undone. If it repeats, that stops too.`,
+                    )
+                  ) {
+                    void act(item.id, () => deleteInvoice(item.id));
+                  }
+                }}
+              />
+            ))}
+          </ul>
+        </div>
       )}
 
       {list.total > PAGE && (
@@ -206,6 +219,10 @@ function HistoryList() {
   );
 }
 
+/** Shared by the headings and the rows so they line up. */
+const COLUMNS =
+  "md:grid md:grid-cols-[9rem_minmax(0,1fr)_6.5rem_7.5rem_8rem_12.5rem] md:items-center md:gap-4";
+
 function Row({
   item,
   busy,
@@ -222,30 +239,34 @@ function Row({
   onDelete: () => void;
 }) {
   return (
-    <li className="flex flex-wrap items-center gap-x-5 gap-y-3 p-4 text-[13.5px]">
-      <Link
-        href={`/?invoice=${item.id}`}
-        className="min-w-0 flex-1 basis-[200px] hover:underline"
-      >
-        <span className="block truncate font-semibold">{item.number}</span>
-        <span className="block truncate text-text-muted">
-          {item.type !== "invoice" && `${KINDS[item.type].label} · `}
-          {item.client_name || "No client name"}
-          {item.issue_date && ` · ${item.issue_date}`}
-        </span>
-      </Link>
-
-      <span className="font-semibold tabular-nums">
-        {item.currency} {formatAmount(item.total_minor, item.currency)}
+    <li
+      className={`grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-2 px-4 py-3 text-[13.5px] ${COLUMNS}`}
+    >
+      <span className="min-w-0">
+        <Link
+          href={`/?invoice=${item.id}`}
+          className="block truncate font-semibold text-accent hover:underline"
+        >
+          {item.number}
+        </Link>
+        {item.type !== "invoice" && (
+          <span className="block text-[12px] text-text-faint">{KINDS[item.type].label}</span>
+        )}
+      </span>
+      <span className="order-3 truncate text-text-muted md:order-none">
+        {item.client_name || "No client name"}
+      </span>
+      <span className="order-4 text-right tabular-nums text-text-muted md:order-none md:text-left">
+        {item.issue_date}
       </span>
 
-      <span className="flex items-center gap-2">
+      <span className="order-5 md:order-none">
         <select
           aria-label={`Status of ${item.number}`}
           disabled={busy}
           value={chosenStatus(item.status)}
           onChange={(e) => onStatus(e.target.value as SettableStatus)}
-          className="input h-[2rem] w-auto px-2 py-0 text-[12.5px]"
+          className="input h-[2rem] w-auto text-[12.5px]"
         >
           {KINDS[item.type].statuses.map((status) => (
             <option key={status} value={status}>
@@ -256,7 +277,11 @@ function Row({
         </select>
       </span>
 
-      <span className="flex flex-wrap gap-1">
+      <span className="text-right font-semibold tabular-nums max-md:order-2">
+        {item.currency} {formatAmount(item.total_minor, item.currency)}
+      </span>
+
+      <span className="order-6 flex justify-end md:order-none">
         <button type="button" disabled={busy} onClick={onDownload} className="row-btn">
           PDF
         </button>

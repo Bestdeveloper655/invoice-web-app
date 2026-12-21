@@ -46,7 +46,7 @@ export function PayPage() {
       ) : state === "paid" ? (
         <p role="status">Thank you. Your payment went through.</p>
       ) : state === "open" ? (
-        <button type="button" onClick={show} className="btn btn-neon">
+        <button type="button" onClick={show} className="btn btn-primary">
           Open the payment form
         </button>
       ) : (

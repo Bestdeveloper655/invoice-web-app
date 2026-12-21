@@ -2,35 +2,48 @@
 
 import { useRef, useState, type ReactNode } from "react";
 
+import { Icon } from "@/components/Icon";
 import type { Party } from "@/lib/invoice/types";
 
 const MAX_LOGO_BYTES = 2 * 1024 * 1024;
 
+/**
+ * Name and address, with the rest a click away.
+ *
+ * Most people type only the first two. The others open by themselves when they
+ * hold something, such as after the AI has filled them in.
+ */
 export function PartyFields({
   label,
+  hint,
   idPrefix,
   party,
   onChange,
   extra,
 }: {
   label: string;
+  /** What to type into the first field. */
+  hint: string;
   idPrefix: string;
   party: Party;
   onChange: (patch: Partial<Party>) => void;
   extra?: ReactNode;
 }) {
+  const [opened, setOpened] = useState(false);
+  const open = opened || Boolean(party.email || party.phone || party.tax_number);
+
   return (
     <fieldset className="min-w-0">
       <legend className="input-label">{label}</legend>
       {extra}
-      <input
-        className="input"
-        aria-label={`${label} name`}
-        placeholder="Name"
-        value={party.name}
-        onChange={(e) => onChange({ name: e.target.value })}
-      />
-      <div className="mt-2.5">
+      <div className="field-stack">
+        <input
+          className="input font-medium"
+          aria-label={`${label} name`}
+          placeholder={hint}
+          value={party.name}
+          onChange={(e) => onChange({ name: e.target.value })}
+        />
         <textarea
           className="input"
           aria-label={`${label} address`}
@@ -38,32 +51,39 @@ export function PartyFields({
           value={party.address}
           onChange={(e) => onChange({ address: e.target.value })}
         />
+        {open &&
+          (
+            [
+              ["email", "Email", "email"],
+              ["phone", "Phone", "tel"],
+              ["tax_number", "Tax number", "text"],
+            ] as const
+          ).map(([key, name, type]) => (
+            <input
+              key={key}
+              id={`${idPrefix}-${key}`}
+              className="input"
+              type={type}
+              aria-label={`${label} ${name.toLowerCase()}`}
+              placeholder={name}
+              value={party[key]}
+              // Emptying the last of these must not close them mid-edit.
+              onFocus={() => setOpened(true)}
+              onChange={(e) => onChange({ [key]: e.target.value })}
+            />
+          ))}
       </div>
-      <div className="mt-2.5 grid gap-2.5 sm:grid-cols-2">
-        <input
-          className="input sm:col-span-2"
-          type="email"
-          id={`${idPrefix}-email`}
-          aria-label={`${label} email`}
-          placeholder="Email"
-          value={party.email}
-          onChange={(e) => onChange({ email: e.target.value })}
-        />
-        <input
-          className="input"
-          aria-label={`${label} phone`}
-          placeholder="Phone"
-          value={party.phone}
-          onChange={(e) => onChange({ phone: e.target.value })}
-        />
-        <input
-          className="input"
-          aria-label={`${label} tax number`}
-          placeholder="Tax / NTN"
-          value={party.tax_number}
-          onChange={(e) => onChange({ tax_number: e.target.value })}
-        />
-      </div>
+      {!open && (
+        <button
+          type="button"
+          onClick={() => setOpened(true)}
+          aria-label={`Add email, phone or tax number for ${label}`}
+          className="text-btn mt-2 text-[13.5px]"
+        >
+          <Icon name="plus" className="h-3.5 w-3.5" />
+          Email, phone, tax number
+        </button>
+      )}
     </fieldset>
   );
 }
@@ -86,7 +106,7 @@ export function LogoField({
           <img
             src={value}
             alt="Invoice logo"
-            className="h-[86px] w-[180px] rounded-[10px] object-contain p-2"
+            className="h-[112px] w-[200px] rounded-[5px] object-contain p-2"
             style={{ border: "1px solid var(--form-border)" }}
           />
           <button
@@ -94,18 +114,19 @@ export function LogoField({
             onClick={() => onChange(null)}
             aria-label="Remove logo"
             className="absolute -right-2 -top-2 grid h-5 w-5 place-items-center rounded-full text-[11px]"
-            style={{ background: "var(--form-focus)", color: "#fff" }}
+            style={{ background: "var(--accent)", color: "var(--accent-text)" }}
           >
-            ×
+            <Icon name="close" className="h-3 w-3" />
           </button>
         </div>
       ) : (
         <button
           type="button"
           onClick={() => input.current?.click()}
-          className="dashed-btn h-[86px] w-[180px] text-[13px]"
+          className="inline-flex h-[112px] w-[200px] cursor-pointer items-center justify-center gap-2 rounded-[5px] border border-border bg-surface-2 text-[16px] text-text-muted transition hover:border-border-strong hover:text-text"
         >
-          + Add your logo
+          <Icon name="plus" />
+          Add your logo
         </button>
       )}
       <input

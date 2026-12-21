@@ -89,7 +89,7 @@ export function ResetPasswordForm() {
           </>
         }
       >
-        <Link href="/forgot-password" className="btn btn-neon h-11 w-full text-[14px]">
+        <Link href="/forgot-password" className="btn btn-primary h-11 w-full text-[14px]">
           Send a new link
         </Link>
       </AuthCard>
@@ -134,7 +134,7 @@ export function ResetPasswordForm() {
         <button
           type="submit"
           disabled={!canSubmit || tooShort}
-          className="btn btn-neon h-11 w-full text-[14px]"
+          className="btn btn-primary h-11 w-full text-[14px]"
         >
           {submitting ? "Saving…" : "Set new password"}
         </button>

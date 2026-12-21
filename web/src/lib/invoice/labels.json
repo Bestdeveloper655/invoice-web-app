@@ -41,7 +41,9 @@
       "balance_due": "Balance due",
       "notes": "Notes",
       "terms": "Terms",
-      "pay_online": "Pay online"
+      "pay_online": "Pay online",
+      "ship_to": "Ship to",
+      "po_number": "PO number"
     },
     "ar": {
       "dir": "rtl",
@@ -72,7 +74,9 @@
       "balance_due": "الرصيد المستحق",
       "notes": "ملاحظات",
       "terms": "الشروط",
-      "pay_online": "ادفع عبر الإنترنت"
+      "pay_online": "ادفع عبر الإنترنت",
+      "ship_to": "الشحن إلى",
+      "po_number": "رقم أمر الشراء"
     },
     "de": {
       "dir": "ltr",
@@ -103,7 +107,9 @@
       "balance_due": "Offener Betrag",
       "notes": "Anmerkungen",
       "terms": "Bedingungen",
-      "pay_online": "Online bezahlen"
+      "pay_online": "Online bezahlen",
+      "ship_to": "Lieferadresse",
+      "po_number": "Bestellnummer"
     },
     "es": {
       "dir": "ltr",
@@ -134,7 +140,9 @@
       "balance_due": "Saldo pendiente",
       "notes": "Notas",
       "terms": "Condiciones",
-      "pay_online": "Pagar en línea"
+      "pay_online": "Pagar en línea",
+      "ship_to": "Enviar a",
+      "po_number": "N.º de pedido"
     },
     "fr": {
       "dir": "ltr",
@@ -165,7 +173,9 @@
       "balance_due": "Solde dû",
       "notes": "Remarques",
       "terms": "Conditions",
-      "pay_online": "Payer en ligne"
+      "pay_online": "Payer en ligne",
+      "ship_to": "Livrer à",
+      "po_number": "N° de commande"
     },
     "hi": {
       "dir": "ltr",
@@ -196,7 +206,9 @@
       "balance_due": "देय शेष",
       "notes": "टिप्पणियाँ",
       "terms": "शर्तें",
-      "pay_online": "ऑनलाइन भुगतान करें"
+      "pay_online": "ऑनलाइन भुगतान करें",
+      "ship_to": "शिपिंग पता",
+      "po_number": "पीओ नंबर"
     },
     "it": {
       "dir": "ltr",
@@ -227,7 +239,9 @@
       "balance_due": "Saldo dovuto",
       "notes": "Note",
       "terms": "Condizioni",
-      "pay_online": "Paga online"
+      "pay_online": "Paga online",
+      "ship_to": "Spedire a",
+      "po_number": "N. ordine"
     },
     "nl": {
       "dir": "ltr",
@@ -258,7 +272,9 @@
       "balance_due": "Openstaand bedrag",
       "notes": "Opmerkingen",
       "terms": "Voorwaarden",
-      "pay_online": "Online betalen"
+      "pay_online": "Online betalen",
+      "ship_to": "Verzenden naar",
+      "po_number": "Ordernummer"
     },
     "pt": {
       "dir": "ltr",
@@ -289,7 +305,9 @@
       "balance_due": "Saldo devedor",
       "notes": "Observações",
       "terms": "Condições",
-      "pay_online": "Pagar online"
+      "pay_online": "Pagar online",
+      "ship_to": "Enviar para",
+      "po_number": "N.º do pedido"
     },
     "tr": {
       "dir": "ltr",
@@ -320,7 +338,9 @@
       "balance_due": "Kalan tutar",
       "notes": "Notlar",
       "terms": "Koşullar",
-      "pay_online": "Çevrimiçi öde"
+      "pay_online": "Çevrimiçi öde",
+      "ship_to": "Teslimat adresi",
+      "po_number": "Sipariş no"
     },
     "ur": {
       "dir": "rtl",
@@ -351,7 +371,9 @@
       "balance_due": "واجب الادا رقم",
       "notes": "نوٹس",
       "terms": "شرائط",
-      "pay_online": "آن لائن ادائیگی کریں"
+      "pay_online": "آن لائن ادائیگی کریں",
+      "ship_to": "ترسیل کا پتہ",
+      "po_number": "پی او نمبر"
     },
     "zh": {
       "dir": "ltr",
@@ -382,7 +404,9 @@
       "balance_due": "应付余额",
       "notes": "备注",
       "terms": "条款",
-      "pay_online": "在线付款"
+      "pay_online": "在线付款",
+      "ship_to": "收货地址",
+      "po_number": "采购单号"
     }
   }
 }

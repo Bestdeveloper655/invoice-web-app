@@ -64,7 +64,7 @@ export function JoinTeam() {
                 You&apos;ll see their invoices in place of your own. Yours are kept, and come
                 back if you leave the team.
               </p>
-              <button type="button" onClick={accept} disabled={busy} className="btn btn-neon">
+              <button type="button" onClick={accept} disabled={busy} className="btn btn-primary">
                 {busy ? "Joining…" : "Join the team"}
               </button>
             </>
@@ -80,7 +80,7 @@ export function JoinTeam() {
                 again.
               </p>
               <div className="flex flex-wrap justify-center gap-3">
-                <Link href="/signup" className="btn btn-neon">
+                <Link href="/signup" className="btn btn-primary">
                   Create an account
                 </Link>
                 <Link href="/login" className="btn btn-ghost">

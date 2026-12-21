@@ -98,7 +98,7 @@ export function ForgotPasswordForm() {
         <button
           type="submit"
           disabled={submitting || email.trim() === ""}
-          className="btn btn-neon h-11 w-full text-[14px]"
+          className="btn btn-primary h-11 w-full text-[14px]"
         >
           {submitting ? "Sending…" : "Send reset link"}
         </button>

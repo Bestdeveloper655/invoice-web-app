@@ -83,7 +83,7 @@ export function ClientPicker({
             type="button"
             onClick={handleSave}
             disabled={busy}
-            className="dashed-btn shrink-0 px-3 text-[12.5px]"
+            className="btn btn-ghost shrink-0 px-3"
           >
             {picked ? "Update client" : "Save client"}
           </button>

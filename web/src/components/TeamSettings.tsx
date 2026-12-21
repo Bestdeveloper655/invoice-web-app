@@ -186,7 +186,7 @@ function OwnTeam() {
           value={email}
           onChange={(e) => setEmail(e.target.value)}
         />
-        <button type="submit" className="btn btn-neon" disabled={busy || full}>
+        <button type="submit" className="btn btn-primary" disabled={busy || full}>
           Invite
         </button>
       </form>

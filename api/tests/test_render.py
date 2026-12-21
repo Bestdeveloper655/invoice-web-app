@@ -57,6 +57,15 @@ def test_documents_print_in_their_language_and_direction():
     assert "کارآمد تا" in html  # "valid until", not "due"
 
 
+def test_ship_to_and_po_number_print_only_when_given():
+    html = render_html(Invoice(ship_to="Warehouse 4\nLeeds", po_number="PO-778"))
+    assert "Ship to" in html and "Warehouse 4" in html
+    assert "PO number" in html and "PO-778" in html
+    empty = render_html(Invoice())
+    assert "Ship to" not in empty
+    assert "PO number" not in empty
+
+
 def test_only_an_invoice_shows_what_is_owed():
     assert "Balance due" in render_html(Invoice())
     assert "Balance due" not in render_html(Invoice(type="quote"))

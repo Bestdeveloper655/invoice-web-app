@@ -26,7 +26,7 @@ export function AuthCard({
   return (
     <div className="mx-auto w-full max-w-[420px]">
       <div className="form-card p-6 sm:p-8">
-        <h1 className="display mb-1.5 text-[26px] font-extrabold tracking-[-0.01em]">
+        <h1 className="mb-1.5 text-[26px] font-extrabold tracking-[-0.01em]">
           {title}
         </h1>
         <p className="mb-6 text-[13.5px]" style={{ color: "var(--form-label)" }}>

@@ -333,7 +333,7 @@ function PlanEditor({
     <div className="flex items-center gap-2">
       <select
         aria-label={`Plan for ${user.email}`}
-        className="input h-[2rem] w-auto px-2 py-0 text-[12.5px]"
+        className="input h-[2rem] w-auto text-[12.5px]"
         value={plan}
         onChange={(e) => setDraftPlan(e.target.value as "free" | "pro")}
       >
@@ -345,7 +345,7 @@ function PlanEditor({
           type="date"
           aria-label={`Pro until, for ${user.email}. Blank means no end date`}
           title="Pro until. Blank means no end date."
-          className="input h-[2rem] w-[8.5rem] px-2 text-[12.5px]"
+          className="input h-[2rem] w-[8.5rem] text-[12.5px]"
           value={until}
           onChange={(e) => setUntil(e.target.value)}
         />
