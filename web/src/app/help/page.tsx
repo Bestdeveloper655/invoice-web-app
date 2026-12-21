@@ -27,7 +27,7 @@ const FAQ = [
   },
   {
     q: "Can I make quotes, credit notes or purchase orders?",
-    a: "Yes. Choose the type at the top of the form. Each has its own numbering. A saved quote can be turned into an invoice, and an invoice into a credit note, without typing anything again.",
+    a: "Yes. Choose the document type beside the invoice, or use the links at the bottom of any page. Each has its own numbering. A saved quote can be turned into an invoice, and an invoice into a credit note, without typing anything again.",
   },
   {
     q: "Can my client pay online?",

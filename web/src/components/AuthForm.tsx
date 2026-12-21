@@ -23,6 +23,7 @@ export function AuthForm({ mode }: { mode: "login" | "signup" }) {
   const router = useRouter();
   const { setUser, config } = useAuth();
   const googleError = useGoogleError();
+  const toPricing = useCameToPay();
 
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
@@ -46,7 +47,7 @@ export function AuthForm({ mode }: { mode: "login" | "signup" }) {
       if (isSignup) count("Signup", window.location.origin);
       setUser(user);
       // `welcome` tells the editor to save the invoice they came in with.
-      router.push(isSignup ? "/?welcome=1" : "/");
+      router.push(toPricing ? "/pricing" : isSignup ? "/?welcome=1" : "/");
     } catch (err) {
       setError(messageFor(err));
       setSubmitting(false);
@@ -65,7 +66,9 @@ export function AuthForm({ mode }: { mode: "login" | "signup" }) {
       footer={
         <>
           {isSignup ? "Already have an account? " : "New here? "}
-          <AuthLink href={isSignup ? "/login" : "/signup"}>
+          <AuthLink
+            href={`${isSignup ? "/login" : "/signup"}${toPricing ? "?next=pricing" : ""}`}
+          >
             {isSignup ? "Sign in" : "Create a free account"}
           </AuthLink>
         </>
@@ -144,7 +147,7 @@ export function AuthForm({ mode }: { mode: "login" | "signup" }) {
         <button
           type="submit"
           disabled={submitting || passwordTooShort}
-          className="btn btn-neon h-11 w-full text-[14px]"
+          className="btn btn-primary h-11 w-full text-[14px]"
         >
           {submitting
             ? isSignup
@@ -172,4 +175,13 @@ function useGoogleError(): string | null {
     return "Google hasn't verified that email address. Sign up with a password instead.";
   }
   return outcome ? "Google sign-in didn't finish. Try again." : null;
+}
+
+/** Sent here from the pricing page, which is where to go back to. */
+function useCameToPay(): boolean {
+  return useSyncExternalStore(
+    noop,
+    () => new URLSearchParams(window.location.search).get("next") === "pricing",
+    () => false,
+  );
 }

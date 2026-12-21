@@ -33,7 +33,7 @@ export default async function GuidePage({ params }: Props) {
       <article className="panel mx-auto max-w-[720px] px-6 py-8 sm:px-10">
         <div className="prose" dangerouslySetInnerHTML={{ __html: guide.html }} />
         <p className="mt-8 border-t border-border pt-6">
-          <Link href="/" className="btn btn-neon">
+          <Link href="/" className="btn btn-primary">
             Create an invoice
           </Link>
         </p>

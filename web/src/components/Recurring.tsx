@@ -67,7 +67,7 @@ function ScheduleList() {
       <div className="panel mx-auto max-w-[560px] p-10 text-center text-[14px] text-text-muted">
         Nothing repeats yet. Open an invoice from your history and choose Repeat.
         <div className="mt-5">
-          <Link href="/history" className="btn btn-neon">
+          <Link href="/history" className="btn btn-primary">
             Go to history
           </Link>
         </div>
@@ -195,7 +195,7 @@ function Row({
           }}
         >
           <ScheduleFields value={editing} onChange={setEditing} canEmail={config.email} />
-          <button type="submit" disabled={busy} className="btn btn-neon">
+          <button type="submit" disabled={busy} className="btn btn-primary">
             Save changes
           </button>
         </form>

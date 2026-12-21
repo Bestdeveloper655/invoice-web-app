@@ -47,6 +47,8 @@ class TestSavedInvoices:
             discount={"type": "flat", "value": "250"},
             logo_data_uri=PNG,
             notes="Thanks",
+            po_number="PO-778",
+            ship_to="Warehouse 4\nLeeds",
         )
         created = (await me.post("/invoices", json={"invoice": sent})).json()
         got = (await me.get(f"/invoices/{created['id']}")).json()["invoice"]
@@ -54,6 +56,8 @@ class TestSavedInvoices:
         assert got["discount"] == {"type": "flat", "value": "250"}
         assert got["logo_data_uri"] == PNG
         assert got["notes"] == "Thanks"
+        assert got["po_number"] == "PO-778"
+        assert got["ship_to"] == "Warehouse 4\nLeeds"
 
     async def test_a_large_flat_adjustment_fits(self, sign_up):
         """The column used to overflow just under $1,000,000."""

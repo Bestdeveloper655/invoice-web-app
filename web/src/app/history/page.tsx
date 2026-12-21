@@ -8,7 +8,7 @@ export default function HistoryPage() {
   return (
     <PageShell title="History" lead="Your saved invoices. Reopen, send, or copy any of them.">
       <History />
-      <AdSlot placement="history" className="mx-auto mt-6 max-w-[1000px]" />
+      <AdSlot placement="history" className="mx-auto mt-6 max-w-[1080px]" />
     </PageShell>
   );
 }

@@ -3,14 +3,15 @@
 import Link from "next/link";
 
 import { useAuth } from "@/components/AuthProvider";
+import { Icon } from "@/components/Icon";
 import { Menu, MenuButton, MenuLink } from "@/components/Menu";
 import type { User } from "@/lib/auth";
 import { useTheme } from "@/lib/useTheme";
 
 const NAV = [
   { href: "/history", label: "History" },
-  { href: "/pricing", label: "Pricing" },
   { href: "/guides", label: "Guides" },
+  { href: "/pricing", label: "Pricing" },
   { href: "/help", label: "Help" },
 ];
 
@@ -18,8 +19,8 @@ export function SiteHeader() {
   const { theme, toggle } = useTheme();
 
   return (
-    <header className="relative z-10">
-      <div className="mx-auto flex h-[68px] max-w-[1500px] items-center gap-3 px-4 sm:gap-8 sm:px-8">
+    <header className="relative z-10 border-b border-border bg-surface">
+      <div className="mx-auto flex h-[64px] max-w-[1368px] items-center gap-2 px-4 sm:gap-8 sm:px-6">
         <Logo />
 
         <nav className="hidden items-center gap-7 md:flex">
@@ -27,23 +28,23 @@ export function SiteHeader() {
             <Link
               key={item.href}
               href={item.href}
-              className="text-[14.5px] font-medium text-text-muted transition hover:text-text"
+              className="text-[15px] font-medium text-text-muted transition hover:text-text"
             >
               {item.label}
             </Link>
           ))}
         </nav>
 
-        <div className="ml-auto flex items-center gap-2 sm:gap-3.5">
+        <div className="ml-auto flex items-center gap-1.5 sm:gap-3.5">
           <button
             type="button"
             onClick={toggle}
             aria-label={
               theme === "dark" ? "Switch to light theme" : "Switch to dark theme"
             }
-            className="grid h-10 w-10 place-items-center rounded-full border border-border-strong bg-surface-2 text-[17px] backdrop-blur-md transition hover:rotate-[20deg]"
+            className="grid h-10 w-10 cursor-pointer place-items-center max-[350px]:hidden rounded-[6px] text-text-muted transition hover:bg-surface-2 hover:text-text"
           >
-            {theme === "dark" ? "☀️" : "🌙"}
+            <Icon name={theme === "dark" ? "sun" : "moon"} className="h-[18px] w-[18px]" />
           </button>
 
           <AccountArea />
@@ -73,11 +74,11 @@ function AccountArea() {
       <>
         <Link
           href="/login"
-          className="hidden text-[14.5px] font-medium text-text-muted transition hover:text-text sm:inline"
+          className="hidden text-[15px] font-medium text-text-muted transition hover:text-text sm:inline"
         >
           Sign in
         </Link>
-        <Link href="/signup" className="btn btn-neon h-[38px] px-5 text-[14px]">
+        <Link href="/signup" className="btn btn-primary h-[38px] px-3 text-[14px] sm:px-5">
           Sign up
         </Link>
       </>
@@ -94,12 +95,11 @@ function AccountMenu({ user }: { user: User }) {
   return (
     <Menu
       label={`Account menu for ${label}`}
-      buttonClass="flex items-center gap-2.5 rounded-full border border-border-strong bg-surface-2 py-1 pl-1 pr-1 backdrop-blur-md transition hover:border-text-muted sm:pr-3"
+      buttonClass="flex items-center gap-2.5 rounded-full border border-border-strong bg-surface py-1 pl-1 pr-1 transition hover:border-text-muted sm:pr-3"
       button={
         <>
           <span
-            className="grid h-7 w-7 place-items-center rounded-full text-[12px] font-bold text-white"
-            style={{ background: "var(--btn-grad)" }}
+            className="grid h-7 w-7 place-items-center rounded-full bg-accent text-[12px] font-bold text-accent-text"
             aria-hidden
           >
             {label.charAt(0).toUpperCase()}
@@ -166,8 +166,8 @@ function MobileNav() {
     <div className="md:hidden">
       <Menu
         label="Menu"
-        button="☰"
-        buttonClass="grid h-10 w-10 place-items-center rounded-full border border-border-strong bg-surface-2 text-[16px]"
+        button={<Icon name="menu" className="h-[18px] w-[18px]" />}
+        buttonClass="grid h-10 w-10 place-items-center rounded-[6px] border border-border-strong bg-surface"
       >
         {(close) => (
           <>
@@ -188,27 +188,23 @@ function MobileNav() {
   );
 }
 
-export function Logo({ compact = false }: { compact?: boolean }) {
+export function Logo() {
   return (
-    <Link
-      href="/"
-      aria-label="InvoiceKite home"
-      className="flex shrink-0 items-center gap-3"
-    >
-      {/* Shadow comes from the theme's own button shadow rather than a fixed
-          colour — a pink glow belongs to the neon theme, not the chrome one. */}
-      <span
-        aria-hidden
-        className="grid h-[34px] w-[34px] place-items-center rounded-[9px] text-[12px] font-extrabold text-white"
-        style={{ background: "var(--btn-grad)", boxShadow: "var(--btn-shadow)" }}
-      >
-        IK
+    <Link href="/" aria-label="InvoiceKite AI home" className="flex shrink-0 items-center gap-2">
+      <svg aria-hidden viewBox="0 0 32 32" className="h-7 w-7 text-accent sm:h-8 sm:w-8">
+        <path d="M18 2 29 12 13 25 9 9Z" fill="currentColor" />
+        <path d="M18 2 13 25M9 9l20 3" stroke="var(--surface)" strokeWidth="1.5" />
+        <path
+          d="M13 25c-3 0-2 4-5 4s-2-3-5-2"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="2"
+          strokeLinecap="round"
+        />
+      </svg>
+      <span className="whitespace-nowrap text-[17px] font-bold tracking-[-0.01em] sm:text-[20px]">
+        InvoiceKite <span className="text-accent">AI</span>
       </span>
-      {!compact && (
-        <span className="hidden text-[17px] font-bold tracking-[-0.01em] min-[420px]:inline">
-          InvoiceKite
-        </span>
-      )}
     </Link>
   );
 }

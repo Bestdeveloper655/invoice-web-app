@@ -61,7 +61,7 @@ export function RepeatPanel({
     >
       <ScheduleFields value={body} onChange={setBody} canEmail={config.email} />
       {error && <Notice tone="error">{error}</Notice>}
-      <button type="submit" disabled={busy} className="btn btn-neon">
+      <button type="submit" disabled={busy} className="btn btn-primary">
         {busy ? "Saving…" : "Start repeating"}
       </button>
     </form>

@@ -27,9 +27,9 @@ registerHooks({
 
 const money = await import("../src/lib/invoice/money.ts");
 const { computeTotals } = await import("../src/lib/invoice/totals.ts");
-const { addDays, blankInvoice, localDate, withCurrency } = await import("../src/lib/invoice/defaults.ts");
+const { addDays, blankInvoice, dueFromTerms, localDate, withCurrency } = await import("../src/lib/invoice/defaults.ts");
 const { toWireInvoice } = await import("../src/lib/invoice/types.ts");
-const { CURRENCIES, currencyFor } = await import("../src/lib/invoice/currencies.ts");
+const { CURRENCIES, currencyFor, currencySymbol } = await import("../src/lib/invoice/currencies.ts");
 const { KINDS, labels, LANGUAGES, paymentHost } = await import(
   "../src/lib/invoice/documents.ts"
 );
@@ -206,4 +206,20 @@ test("addresses sent to other services never carry a key", () => {
   assert.equal(privateUrl(`${host}/reset-password?token=s3cret`), `${host}/reset-password`);
   assert.equal(privateUrl(`${host}/join?token=s3cret#x`), `${host}/join`);
   assert.equal(privateUrl(`${host}/guides/invoice-vs-receipt`), `${host}/guides/invoice-vs-receipt`);
+});
+
+test("the symbol beside an amount follows the currency", () => {
+  assert.equal(currencySymbol("USD"), "$");
+  assert.equal(currencySymbol("EUR"), "€");
+  assert.equal(currencySymbol("CHF"), "CHF");
+  assert.equal(currencySymbol("not a code"), "not a code");
+});
+
+test("ordinary payment terms set the due date, and other wording leaves it alone", () => {
+  assert.equal(dueFromTerms("Net 30", "2026-12-21"), "2027-01-20");
+  assert.equal(dueFromTerms(" net 7 days ", "2026-12-21"), "2026-12-28");
+  assert.equal(dueFromTerms("Due on receipt", "2026-12-21"), "2026-12-21");
+  assert.equal(dueFromTerms("Half now, half later", "2026-12-21"), null);
+  assert.equal(dueFromTerms("Net", "2026-12-21"), null);
+  assert.equal(dueFromTerms("Net 30", null), null);
 });

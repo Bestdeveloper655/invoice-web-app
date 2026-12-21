@@ -184,3 +184,23 @@ export function currencyFor(locale: string): string {
     return "USD"; // Not a locale the browser understands.
   }
 }
+
+/** What to show beside an amount being typed: "$", "€", or the code. */
+export function currencySymbol(code: string): string {
+  try {
+    const parts = new Intl.NumberFormat("en", {
+      style: "currency",
+      currency: code,
+      currencyDisplay: "narrowSymbol",
+    }).formatToParts(0);
+    return parts.find((part) => part.type === "currency")?.value ?? code;
+  } catch {
+    return code;
+  }
+}
+
+/** "$1,200.00", or "CHF 1,200.00" for a symbol made of letters. */
+export function withSymbol(amount: string, code: string): string {
+  const symbol = currencySymbol(code);
+  return /[a-z]$/i.test(symbol) ? `${symbol} ${amount}` : `${symbol}${amount}`;
+}

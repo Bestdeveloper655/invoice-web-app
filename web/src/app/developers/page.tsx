@@ -42,6 +42,8 @@ const FIELDS: Array<[string, string]> = [
   ],
   ["shipping_minor, amount_paid_minor", "Amounts in minor units."],
   ["notes, terms, payment_terms", "Free text."],
+  ["ship_to", "The delivery address, if it differs. Up to 1,000 characters."],
+  ["po_number", "The buyer's own reference, up to 80 characters."],
   ["payment_url", "An https link, shown as a Pay online button on an unpaid invoice."],
   ["logo_data_uri", "A PNG or JPEG as a data: address, up to 2 MB."],
 ];

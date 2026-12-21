@@ -77,6 +77,7 @@ function ClientList() {
         >
           <PartyFields
             label={editing.id ? "Edit client" : "New client"}
+            hint="Client or company name"
             idPrefix="client-form"
             party={editing.party}
             onChange={(patch) =>
@@ -89,7 +90,7 @@ function ClientList() {
             </button>
             <button
               type="submit"
-              className="btn btn-neon"
+              className="btn btn-primary"
               disabled={busy || !editing.party.name.trim()}
             >
               {busy ? "Saving…" : "Save client"}
@@ -100,7 +101,7 @@ function ClientList() {
         <div className="text-right">
           <button
             type="button"
-            className="btn btn-neon"
+            className="btn btn-primary"
             onClick={() => setEditing({ party: BLANK })}
           >
             New client

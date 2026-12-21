@@ -73,14 +73,14 @@ export function PlanSettings() {
       )}
       <div className="flex flex-wrap gap-2">
         {billing.state === "none" && (
-          <Link href="/pricing" className="btn btn-neon">
+          <Link href="/pricing" className="btn btn-primary">
             See Pro
           </Link>
         )}
         {paying && (
           <button
             type="button"
-            className={`btn ${billing.state === "past_due" ? "btn-neon" : "btn-ghost"}`}
+            className={`btn ${billing.state === "past_due" ? "btn-primary" : "btn-ghost"}`}
             disabled={busy}
             onClick={() =>
               run(async () => {
@@ -94,7 +94,7 @@ export function PlanSettings() {
         {billing.state === "ending" && (
           <button
             type="button"
-            className="btn btn-neon"
+            className="btn btn-primary"
             disabled={busy}
             onClick={() => change(keepPlan)}
           >

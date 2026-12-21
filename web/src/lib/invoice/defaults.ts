@@ -48,8 +48,10 @@ export function blankInvoice(): Invoice {
     issue_date: localDate(),
     due_date: localDate({ days: 15 }),
     payment_terms: "",
+    po_number: "",
     sender: { name: "", address: "", email: "", phone: "", tax_number: "" },
     client: { name: "", address: "", email: "", phone: "", tax_number: "" },
+    ship_to: "",
     items: [blankLineItem()],
     tax: { type: "none", value: "0" },
     discount: { type: "none", value: "0" },
@@ -85,4 +87,12 @@ export function withCurrency(invoice: Invoice, currency: string): Invoice {
     shipping_minor: convert(invoice.shipping_minor),
     amount_paid_minor: convert(invoice.amount_paid_minor),
   };
+}
+
+/** The date "Net 30" or "Due on receipt" comes to, or null for any other wording. */
+export function dueFromTerms(terms: string, issued: string | null): string | null {
+  if (!issued) return null;
+  if (/^due on receipt$/i.test(terms.trim())) return issued;
+  const days = /^net\s*(\d{1,3})(?:\s*days)?$/i.exec(terms.trim())?.[1];
+  return days ? addDays(issued, Number(days)) : null;
 }

@@ -71,12 +71,25 @@ export function InvoiceDocument({
                 <bdi>{invoice.payment_terms}</bdi>
               </div>
             )}
+            {invoice.po_number && (
+              <div>
+                {w.po_number} <bdi>{invoice.po_number}</bdi>
+              </div>
+            )}
           </div>
         </header>
 
         <div className="parties">
           <PartyBlock label={w.from} party={invoice.sender} />
           <PartyBlock label={w.party} party={invoice.client} />
+          {invoice.ship_to && (
+            <section className="party">
+              <div className="label">{w.ship_to}</div>
+              <p>
+                <bdi>{invoice.ship_to}</bdi>
+              </p>
+            </section>
+          )}
         </div>
 
         <table className="items">

@@ -44,7 +44,7 @@ export function Settings() {
 function Section({ title, children }: { title: string; children: ReactNode }) {
   return (
     <section className="form-card p-6">
-      <h2 className="display mb-4 text-[17px] font-extrabold">{title}</h2>
+      <h2 className="mb-4 text-[17px] font-extrabold">{title}</h2>
       {children}
     </section>
   );
@@ -104,6 +104,7 @@ function Details({ user }: { user: User }) {
           <>
             <PartyFields
               label="Business details for new invoices"
+              hint="Your name or company"
               idPrefix="profile"
               party={sender}
               onChange={(patch) => setSender((s) => ({ ...s, ...patch }))}
@@ -115,7 +116,7 @@ function Details({ user }: { user: User }) {
           </>
         )}
         {result && <Notice tone={result.tone}>{result.text}</Notice>}
-        <button type="submit" disabled={busy} className="btn btn-neon">
+        <button type="submit" disabled={busy} className="btn btn-primary">
           {busy ? "Saving…" : "Save details"}
         </button>
       </form>

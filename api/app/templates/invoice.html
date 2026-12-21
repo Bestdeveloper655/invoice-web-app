@@ -22,6 +22,7 @@
       {% if inv.issue_date %}<div>{{ w.issued }} {{ num(inv.issue_date) }}</div>{% endif %}
       {% if inv.due_date and w.date %}<div>{{ w.date }} {{ num(inv.due_date) }}</div>{% endif %}
       {% if inv.payment_terms %}<div><bdi>{{ inv.payment_terms }}</bdi></div>{% endif %}
+      {% if inv.po_number %}<div>{{ w.po_number }} <bdi>{{ inv.po_number }}</bdi></div>{% endif %}
     </div>
   </header>
 
@@ -36,6 +37,10 @@
       <strong><bdi>{{ inv.client.name }}</bdi></strong>
       <p><bdi>{{ lines(inv.client) }}</bdi></p>
     </section>
+    {% if inv.ship_to %}<section class="party">
+      <div class="label">{{ w.ship_to }}</div>
+      <p><bdi>{{ inv.ship_to }}</bdi></p>
+    </section>{% endif %}
   </div>
 
   <table class="items">

@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useCallback, useRef, useState } from "react";
 
 import { useAuth } from "@/components/AuthProvider";
+import { Icon } from "@/components/Icon";
 import { messageFor } from "@/lib/api";
 import {
   extractFromFile,
@@ -108,14 +109,15 @@ export function AiPanel({ status, onRemaining, onRefresh, onExtracted }: Props) 
     if (fileInput.current) fileInput.current.value = "";
   }
 
-  if (authLoading) return <div className="form-card h-[92px] p-6" aria-busy="true" />;
+  if (authLoading) return <div className="form-card h-[92px] p-5" aria-busy="true" />;
 
   if (!user) {
     return (
-      <div className="form-card p-6">
+      <div className="form-card p-5">
         <Header />
         <p className="mt-2 text-[13.5px]" style={{ color: "var(--form-label)" }}>
-          Describe a job or upload a receipt and we&apos;ll fill in the invoice.{" "}
+          Describe the job, say it out loud, or upload a receipt, and AI fills everything
+          in.{" "}
           <Link
             href="/signup"
             className="font-semibold underline-offset-2 hover:underline"
@@ -123,7 +125,7 @@ export function AiPanel({ status, onRemaining, onRefresh, onExtracted }: Props) 
           >
             Create a free account
           </Link>{" "}
-          to use it.
+          to try it 3 times.
         </p>
       </div>
     );
@@ -131,7 +133,7 @@ export function AiPanel({ status, onRemaining, onRefresh, onExtracted }: Props) 
 
   if (status && !status.configured) {
     return (
-      <div className="form-card p-6">
+      <div className="form-card p-5">
         <Header />
         <p className="mt-2 text-[13.5px]" style={{ color: "var(--form-label)" }}>
           AI features aren&apos;t switched on for this server yet. Everything else
@@ -145,8 +147,8 @@ export function AiPanel({ status, onRemaining, onRefresh, onExtracted }: Props) 
   const problem = error ?? speech.error;
 
   return (
-    <div className="form-card p-6">
-      <div className="flex flex-wrap items-baseline justify-between gap-2">
+    <div className="form-card p-5">
+      <div className="flex flex-wrap items-baseline justify-between gap-2 pr-9">
         <Header />
         {status?.quota_remaining != null && (
           <span className="text-[12px]" style={{ color: "var(--form-label)" }}>
@@ -205,7 +207,8 @@ export function AiPanel({ status, onRemaining, onRefresh, onExtracted }: Props) 
             className="sr-only"
             onChange={(e) => chooseFile(e.target.files?.[0] ?? null)}
           />
-          <label htmlFor="ai-file" className="dashed-btn cursor-pointer px-3.5 py-2 text-[13px]">
+          <label htmlFor="ai-file" className="btn btn-ghost">
+            <Icon name="upload" />
             {file ? "Choose a different file" : "Upload a receipt or PDF"}
           </label>
 
@@ -216,7 +219,7 @@ export function AiPanel({ status, onRemaining, onRefresh, onExtracted }: Props) 
                   <button
                     type="button"
                     onClick={speech.stop}
-                    className="dashed-btn px-3.5 py-2 text-[13px] font-semibold"
+                    className="btn btn-ghost"
                     style={{ color: "var(--danger)", borderColor: "var(--danger)" }}
                   >
                     Done
@@ -240,9 +243,10 @@ export function AiPanel({ status, onRemaining, onRefresh, onExtracted }: Props) 
                       speech.clearError();
                       speech.start(SPEECH_LOCALES[speechLanguage] ?? "en-US");
                     }}
-                    className="dashed-btn px-3.5 py-2 text-[13px] disabled:opacity-50"
+                    className="btn btn-ghost"
                   >
-                    <span aria-hidden>🎤 </span>Speak
+                    <Icon name="mic" />
+                    Speak
                   </button>
                   <label className="sr-only" htmlFor="ai-speech-language">
                     Language you will speak
@@ -251,7 +255,7 @@ export function AiPanel({ status, onRemaining, onRefresh, onExtracted }: Props) 
                     id="ai-speech-language"
                     value={speechLanguage}
                     onChange={(e) => setSpeechLanguage(e.target.value)}
-                    className="input h-9 w-auto py-0 text-[12.5px]"
+                    className="input w-auto"
                     title="Language you will speak"
                   >
                     {LANGUAGES.map((language) => (
@@ -286,9 +290,9 @@ export function AiPanel({ status, onRemaining, onRefresh, onExtracted }: Props) 
           <button
             type="submit"
             disabled={!canSubmit || exhausted || speech.listening}
-            className="btn btn-neon ml-auto h-10 px-5 text-[13.5px]"
+            className="btn btn-primary ml-auto"
           >
-            {busy ? "Reading…" : "Fill in the invoice"}
+            {busy ? "Reading…" : "Fill it in"}
           </button>
         </div>
 
@@ -333,9 +337,7 @@ export function AiPanel({ status, onRemaining, onRefresh, onExtracted }: Props) 
 
 function Header() {
   return (
-    <h2 className="display text-[17px] font-extrabold tracking-[-0.01em]">
-      Start with AI
-    </h2>
+    <h2 className="text-[15px] font-semibold">Create with AI</h2>
   );
 }
 

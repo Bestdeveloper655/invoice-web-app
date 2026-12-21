@@ -41,17 +41,14 @@ function subscribe(notify: () => void) {
 }
 
 /**
- * Runs before paint. Kept as a string so it can be inlined in <head>.
+ * Runs before paint, so the page is never drawn in the wrong theme. Kept as a
+ * string so it can be inlined in <head>.
  *
- * Light is the default: the pastel aurora is the headline look, and it is the
- * theme the design was drawn for. A stored choice still wins, and the OS
- * preference is deliberately not consulted — a visitor on a dark-mode machine
- * should still see the intended first impression.
+ * Light is the default whatever the device prefers: the page looks like paper.
  */
 export const THEME_INIT_SCRIPT = `
 (function(){try{
-  if (localStorage.getItem('${STORAGE_KEY}') === 'dark') {
+  if (localStorage.getItem('${STORAGE_KEY}') === 'dark')
     document.documentElement.classList.add('dark');
-  }
 }catch(e){}})();
 `;

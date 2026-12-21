@@ -6,7 +6,7 @@ import { useEffect, useRef, useState } from "react";
 
 import { useAuth } from "@/components/AuthProvider";
 import { Notice } from "@/components/Notice";
-import { AD_CLIENT } from "@/lib/ads";
+import { ADS_ON } from "@/lib/ads";
 import { count } from "@/lib/analytics";
 import { messageFor } from "@/lib/api";
 import { fetchMe } from "@/lib/auth";
@@ -17,6 +17,7 @@ import {
   type Interval,
   type Plans,
 } from "@/lib/billing";
+import { withSymbol } from "@/lib/invoice/currencies";
 import { formatAmount } from "@/lib/invoice/money";
 
 type Outcome = "waiting" | "done" | "slow";
@@ -101,13 +102,14 @@ export function Pricing() {
   const { prices, limits } = plans;
   const price = prices?.[interval];
   const money = (minor: number, currency: string) =>
-    `${currency} ${formatAmount(minor, currency)}`;
+    withSymbol(formatAmount(minor, currency).replace(/\.00$/, ""), currency);
   const saving =
     prices && prices.month.currency === prices.year.currency
       ? Math.round((1 - prices.year.amount_minor / (prices.month.amount_minor * 12)) * 100)
       : 0;
 
   const rows: Array<[string, string, string, string]> = [
+    ...(ADS_ON ? [["Ads", "Yes", "Yes", "None"] as [string, string, string, string]] : []),
     ["PDF downloads", "Unlimited", "Unlimited", "Unlimited"],
     ["Quotes, credit notes, purchase orders", "Yes", "Yes", "Yes"],
     ["Saved documents", "None", `Latest ${limits.free_history}`, "Unlimited"],
@@ -130,7 +132,6 @@ export function Pricing() {
     ["Team", "No", "No", `You and ${limits.team_members} others`],
     ["API", "No", "No", "Yes"],
     ["“Made with” line on PDFs", "Yes", "Yes", "Removed"],
-    ...(AD_CLIENT ? [["Ads", "Yes", "Yes", "None"] as [string, string, string, string]] : []),
   ];
 
   return (
@@ -161,7 +162,10 @@ export function Pricing() {
       )}
 
       <section className="panel p-6 text-center sm:p-8">
-        <h2 className="display text-[22px] font-extrabold">Pro</h2>
+        <h2 className="text-[22px] font-extrabold">Pro</h2>
+        <p className="mt-1 text-[14px] text-text-muted">
+          {ADS_ON ? "No ads, no limits, and your own design." : "No limits, and your own design."}
+        </p>
         {prices && price ? (
           <>
             <div className="seg mt-4" role="group" aria-label="How often to pay">
@@ -197,11 +201,11 @@ export function Pricing() {
                   You have Pro. Manage it in Settings
                 </Link>
               ) : user ? (
-                <button type="button" onClick={buy} disabled={busy} className="btn btn-neon">
-                  {busy ? "Opening checkout…" : "Get Pro"}
+                <button type="button" onClick={buy} disabled={busy} className="btn btn-primary">
+                  {busy ? "Opening checkout…" : ADS_ON ? "Remove ads with Pro" : "Get Pro"}
                 </button>
               ) : (
-                <Link href="/signup" className="btn btn-neon">
+                <Link href="/signup?next=pricing" className="btn btn-primary">
                   Create an account to get Pro
                 </Link>
               )}

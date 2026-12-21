@@ -121,7 +121,7 @@ export function ApiKeySettings({ isPro }: { isPro: boolean }) {
             value={name}
             onChange={(e) => setName(e.target.value)}
           />
-          <button type="submit" className="btn btn-neon" disabled={busy || !name.trim()}>
+          <button type="submit" className="btn btn-primary" disabled={busy || !name.trim()}>
             Create key
           </button>
         </form>
